@@ -1,0 +1,141 @@
+import { FormEvent, useState } from 'react';
+import { router, useForm } from '@inertiajs/react';
+
+interface Task {
+    id: number;
+    title: string;
+    completed: boolean;
+    created_at: string;
+}
+
+interface Props {
+    tasks: Task[];
+}
+
+type Filter = 'all' | 'active' | 'completed';
+
+export default function Index({ tasks = [] }: Props) {
+    const [filter, setFilter] = useState<Filter>('all');
+    const { data, setData, post, processing, reset } = useForm({
+        title: '',
+    });
+
+    const handleSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        if (!data.title.trim()) return;
+        post('/tasks', {
+            preserveScroll: true,
+            onSuccess: () => reset('title'),
+        });
+    };
+
+    const toggleTask = (id: number) => {
+        router.patch(`/tasks/${id}/toggle`, {}, { preserveScroll: true });
+    };
+
+    const deleteTask = (id: number) => {
+        router.delete(`/tasks/${id}`, { preserveScroll: true });
+    };
+
+    const filteredTasks = tasks.filter((task) => {
+        if (filter === 'active') return !task.completed;
+        if (filter === 'completed') return task.completed;
+        return true;
+    });
+
+    const activeCount = tasks.filter((t) => !t.completed).length;
+
+    return (
+        <div className="min-h-screen bg-zinc-50 px-4 py-12 text-zinc-900">
+            <div className="mx-auto max-w-xl">
+                <header className="mb-8">
+                    <h1 className="text-2xl font-semibold tracking-tight">Task Manager</h1>
+                    <p className="mt-1 text-sm text-zinc-500">
+                        Built with Laravel for Go, PostgreSQL &amp; Inertia React
+                    </p>
+                </header>
+
+                <form onSubmit={handleSubmit} className="mb-6 flex gap-2">
+                    <input
+                        type="text"
+                        value={data.title}
+                        onChange={(e) => setData('title', e.target.value)}
+                        placeholder="What needs to be done?"
+                        className="flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm shadow-xs outline-none transition focus:border-zinc-900"
+                    />
+                    <button
+                        type="submit"
+                        disabled={processing || !data.title.trim()}
+                        className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
+                    >
+                        Add
+                    </button>
+                </form>
+
+                <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
+                    <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 text-xs text-zinc-500">
+                        <span>
+                            {activeCount} {activeCount === 1 ? 'task' : 'tasks'} left
+                        </span>
+                        <div className="flex gap-1">
+                            {(['all', 'active', 'completed'] as Filter[]).map((f) => (
+                                <button
+                                    key={f}
+                                    type="button"
+                                    onClick={() => setFilter(f)}
+                                    className={`rounded-md px-2.5 py-1 capitalize transition ${
+                                        filter === f
+                                            ? 'bg-zinc-900 font-medium text-white'
+                                            : 'hover:bg-zinc-100'
+                                    }`}
+                                >
+                                    {f}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {filteredTasks.length === 0 ? (
+                        <div className="px-4 py-10 text-center text-sm text-zinc-400">
+                            No tasks here yet.
+                        </div>
+                    ) : (
+                        <ul className="divide-y divide-zinc-100">
+                            {filteredTasks.map((task) => (
+                                <li
+                                    key={task.id}
+                                    className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-zinc-50"
+                                >
+                                    <label className="flex flex-1 cursor-pointer items-center gap-3">
+                                        <input
+                                            type="checkbox"
+                                            checked={task.completed}
+                                            onChange={() => toggleTask(task.id)}
+                                            className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+                                        />
+                                        <span
+                                            className={`text-sm ${
+                                                task.completed
+                                                    ? 'text-zinc-400 line-through'
+                                                    : 'text-zinc-800'
+                                            }`}
+                                        >
+                                            {task.title}
+                                        </span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => deleteTask(task.id)}
+                                        className="rounded px-2 py-1 text-xs text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
+                                    >
+                                        Delete
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}

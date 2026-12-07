@@ -15,6 +15,26 @@ export default function Welcome({ laravelVersion }: Props) {
             <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white text-[#706f6c]">
                 <Terrain />
 
+                <main className="relative z-10 mx-4 max-w-lg rounded-2xl border border-zinc-200/80 bg-white/85 p-8 text-center shadow-sm backdrop-blur-md">
+                    <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+                        Welcome to Laravel Go
+                    </h1>
+                    <p className="mt-2 text-sm text-zinc-600">
+                        Your <span className="font-medium text-zinc-800">larago</span> app is running on{' '}
+                        <span className="font-medium text-zinc-800">Laravel for Go v{laravelVersion}</span> with PostgreSQL.
+                    </p>
+                    <div className="mt-6 flex items-center justify-center gap-3">
+                        <a
+                            href={docs}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-700"
+                        >
+                            Read Documentation
+                        </a>
+                    </div>
+                </main>
+
                 <footer className="absolute inset-x-0 bottom-6 flex items-center justify-center gap-4">
                     <img
                         src={laravel}
