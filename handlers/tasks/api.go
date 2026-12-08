@@ -23,23 +23,12 @@ func APIIndex(r *web.Request) *web.Response {
 }
 
 func APIStore(r *web.Request) *web.Response {
-	type input struct {
-		Title string `json:"title"`
-	}
-
-	form, err := r.Bind[input]()
+	form, err := r.Validate[StoreTask]()
 	if err != nil {
-		res := web.JSON(map[string]string{"error": "invalid input"})
-		res.Status = http.StatusUnprocessableEntity
-		return res
+		return web.Fail(err)
 	}
 
 	title := strings.TrimSpace(form.Title)
-	if title == "" {
-		res := web.JSON(map[string]string{"error": "title is required"})
-		res.Status = http.StatusUnprocessableEntity
-		return res
-	}
 
 	now := time.Now()
 	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), db.Values{

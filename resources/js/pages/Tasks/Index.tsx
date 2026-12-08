@@ -16,13 +16,12 @@ type Filter = 'all' | 'active' | 'completed';
 
 export default function Index({ tasks = [] }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
-    const { data, setData, post, processing, reset } = useForm({
+    const { data, setData, post, processing, reset, errors } = useForm({
         title: '',
     });
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
-        if (!data.title.trim()) return;
         post('/tasks', {
             preserveScroll: true,
             onSuccess: () => reset('title'),
@@ -55,21 +54,26 @@ export default function Index({ tasks = [] }: Props) {
                     </p>
                 </header>
 
-                <form onSubmit={handleSubmit} className="mb-6 flex gap-2">
-                    <input
-                        type="text"
-                        value={data.title}
-                        onChange={(e) => setData('title', e.target.value)}
-                        placeholder="What needs to be done?"
-                        className="flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm shadow-xs outline-none transition focus:border-zinc-900"
-                    />
-                    <button
-                        type="submit"
-                        disabled={processing || !data.title.trim()}
-                        className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
-                    >
-                        Add
-                    </button>
+                <form onSubmit={handleSubmit} className="mb-6">
+                    <div className="flex gap-2">
+                        <input
+                            type="text"
+                            value={data.title}
+                            onChange={(e) => setData('title', e.target.value)}
+                            placeholder="What needs to be done?"
+                            className="flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm shadow-xs outline-none transition focus:border-zinc-900"
+                        />
+                        <button
+                            type="submit"
+                            disabled={processing}
+                            className="rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:opacity-50"
+                        >
+                            Add
+                        </button>
+                    </div>
+                    {errors.title && (
+                        <p className="mt-1.5 text-xs text-red-600">{errors.title}</p>
+                    )}
                 </form>
 
                 <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">

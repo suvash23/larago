@@ -45,3 +45,15 @@ func TestTasksAPICRUD(t *testing.T) {
 	// Delete via JSON API
 	client.DeleteJSON(fmt.Sprintf("/api/tasks/%d", task.ID)).AssertStatus(http.StatusNoContent)
 }
+
+func TestTasksAPIValidation(t *testing.T) {
+	client := tests.New(t)
+
+	client.PostJSON("/api/tasks", map[string]any{
+		"title": "aaa",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+
+	client.PostJSON("/api/tasks", map[string]any{
+		"title": "aaaaa",
+	}).AssertStatus(http.StatusUnprocessableEntity)
+}
