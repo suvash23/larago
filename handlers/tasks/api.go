@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 )
 
@@ -50,6 +52,12 @@ func APIStore(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
+	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
+		TaskID: task.ID,
+		Title:  task.Title,
+		Action: "created",
+	})
+
 	res := web.JSON(map[string]any{"data": task})
 	res.Status = http.StatusCreated
 	return res
@@ -73,6 +81,16 @@ func APIToggle(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
+
+	action := "reopened"
+	if updated.Completed {
+		action = "completed"
+	}
+	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
+		TaskID: updated.ID,
+		Title:  updated.Title,
+		Action: action,
+	})
 
 	return web.JSON(map[string]any{"data": updated})
 }

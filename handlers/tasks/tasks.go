@@ -7,8 +7,10 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
+	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
+	"app/jobs"
 	"app/models"
 )
 
@@ -39,7 +41,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	now := time.Now()
-	err = db.Table("tasks").Insert(r.Context(), db.Values{
+	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), db.Values{
 		"title":      title,
 		"completed":  false,
 		"created_at": now,
@@ -48,6 +50,12 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
+
+	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
+		TaskID: task.ID,
+		Title:  task.Title,
+		Action: "created",
+	})
 
 	return web.Redirect("/")
 }
@@ -70,6 +78,16 @@ func Toggle(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
+
+	action := "reopened"
+	if !task.Completed {
+		action = "completed"
+	}
+	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
+		TaskID: task.ID,
+		Title:  task.Title,
+		Action: action,
+	})
 
 	return web.Redirect("/")
 }
