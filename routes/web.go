@@ -13,7 +13,7 @@ import (
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
-	route.Get("/login", authHandler.ShowLogin)
+	route.Get("/login", authHandler.ShowLogin).Name("login")
 	route.Post("/login", authHandler.Login)
 	route.Get("/register", authHandler.ShowRegister)
 	route.Post("/register", authHandler.Register)

@@ -13,7 +13,7 @@ import (
 func TestUnauthenticatedUserIsRedirectedToLogin(t *testing.T) {
 	client := tests.New(t)
 
-	client.Get("/").AssertUnauthorized()
+	client.Get("/").AssertRedirect("/login")
 }
 
 func TestUserCanRegisterAndLogout(t *testing.T) {
@@ -33,7 +33,7 @@ func TestUserCanRegisterAndLogout(t *testing.T) {
 	client.Get("/").AssertOK().AssertInertia("Tasks/Index")
 
 	client.Post("/logout", nil).AssertRedirect("/login")
-	client.Get("/").AssertUnauthorized()
+	client.Get("/").AssertRedirect("/login")
 }
 
 func TestUserCanLogin(t *testing.T) {
