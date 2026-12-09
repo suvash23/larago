@@ -15,13 +15,18 @@ import (
 )
 
 func Index(r *web.Request) *web.Response {
-	tasks, err := db.Table("tasks").Latest("created_at").Get[models.Task](r.Context())
+	user := models.CurrentUser(r.Context())
+	tasks, err := db.Table("tasks").
+		WhereEq("user_id", user.ID).
+		Latest("created_at").
+		Get[models.Task](r.Context())
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
 	return inertia.Render("Tasks/Index", inertia.Props{
 		"tasks": tasks,
+		"user":  user,
 	})
 }
 
@@ -31,10 +36,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	user := models.CurrentUser(r.Context())
 	title := strings.TrimSpace(form.Title)
 
 	now := time.Now()
 	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), db.Values{
+		"user_id":    user.ID,
 		"title":      title,
 		"completed":  false,
 		"created_at": now,
@@ -59,7 +66,8 @@ func Toggle(r *web.Request) *web.Response {
 		return web.Abort(http.StatusBadRequest)
 	}
 
-	task, err := db.Table("tasks").Find[models.Task](r.Context(), id)
+	user := models.CurrentUser(r.Context())
+	task, err := db.Table("tasks").WhereEq("user_id", user.ID).Find[models.Task](r.Context(), id)
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
@@ -91,7 +99,8 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Abort(http.StatusBadRequest)
 	}
 
-	_, err = db.Table("tasks").WhereEq("id", id).Delete(r.Context())
+	user := models.CurrentUser(r.Context())
+	_, err = db.Table("tasks").WhereEq("id", id).WhereEq("user_id", user.ID).Delete(r.Context())
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}

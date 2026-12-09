@@ -8,13 +8,20 @@ interface Task {
     created_at: string;
 }
 
+interface User {
+    id: number;
+    name: string;
+    email: string;
+}
+
 interface Props {
     tasks: Task[];
+    user?: User;
 }
 
 type Filter = 'all' | 'active' | 'completed';
 
-export default function Index({ tasks = [] }: Props) {
+export default function Index({ tasks = [], user }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
     const { data, setData, post, processing, reset, errors } = useForm({
         title: '',
@@ -47,11 +54,25 @@ export default function Index({ tasks = [] }: Props) {
     return (
         <div className="min-h-screen bg-zinc-50 px-4 py-12 text-zinc-900">
             <div className="mx-auto max-w-xl">
-                <header className="mb-8">
-                    <h1 className="text-2xl font-semibold tracking-tight">Task Manager</h1>
-                    <p className="mt-1 text-sm text-zinc-500">
-                        Built with Laravel for Go, PostgreSQL &amp; Inertia React
-                    </p>
+                <header className="mb-8 flex items-start justify-between">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight">Task Manager</h1>
+                        <p className="mt-1 text-sm text-zinc-500">
+                            Built with Laravel for Go, PostgreSQL &amp; Inertia React
+                        </p>
+                    </div>
+                    {user && (
+                        <div className="flex items-center gap-3 text-xs text-zinc-600">
+                            <span>{user.name}</span>
+                            <button
+                                type="button"
+                                onClick={() => router.post('/logout')}
+                                className="rounded-md border border-zinc-300 px-2.5 py-1 transition hover:bg-zinc-100"
+                            >
+                                Logout
+                            </button>
+                        </div>
+                    )}
                 </header>
 
                 <form onSubmit={handleSubmit} className="mb-6">

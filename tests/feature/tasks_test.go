@@ -13,12 +13,22 @@ import (
 
 func TestTasksIndexRenders(t *testing.T) {
 	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"Test User"},
+		"email":    {"test@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
 
 	client.Get("/").AssertOK().AssertInertia("Tasks/Index")
 }
 
 func TestCanCreateToggleAndDeleteTask(t *testing.T) {
 	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"Test User"},
+		"email":    {"tasks@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
 
 	// Create a task
 	client.Post("/tasks", url.Values{
