@@ -8,7 +8,11 @@ import (
 )
 
 func Channels(channel *routing.Channels) {
-	channel.Private("example-channel", func(_ *web.Request, _ *models.User) (bool, error) {
-		return true, nil
+	channel.Private("tasks.{id}", func(r *web.Request, user *models.User) (bool, error) {
+		id, err := r.PathInt("id")
+		if err != nil {
+			return false, nil
+		}
+		return user.ID == id, nil
 	})
 }

@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/queue"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/jobs"
 	"app/models"
 )
@@ -56,6 +58,11 @@ func Store(r *web.Request) *web.Response {
 		Title:  task.Title,
 		Action: "created",
 	})
+	_ = event.Dispatch(r.Context(), events.TaskUpdated{
+		UserID: user.ID,
+		TaskID: task.ID,
+		Action: "created",
+	})
 
 	return web.Redirect("/")
 }
@@ -89,6 +96,11 @@ func Toggle(r *web.Request) *web.Response {
 		Title:  task.Title,
 		Action: action,
 	})
+	_ = event.Dispatch(r.Context(), events.TaskUpdated{
+		UserID: user.ID,
+		TaskID: task.ID,
+		Action: action,
+	})
 
 	return web.Redirect("/")
 }
@@ -104,6 +116,12 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
+
+	_ = event.Dispatch(r.Context(), events.TaskUpdated{
+		UserID: user.ID,
+		TaskID: id,
+		Action: "deleted",
+	})
 
 	return web.Redirect("/")
 }
