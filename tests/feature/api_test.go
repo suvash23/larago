@@ -3,6 +3,7 @@ package feature_test
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -18,8 +19,19 @@ func TestTheAPIReportsLaravelsVersion(t *testing.T) {
 	client.GetJSON("/api/version").AssertOK().AssertJSON(map[string]string{"laravel": laravel.Version})
 }
 
+func TestTasksAPIRequiresAuth(t *testing.T) {
+	client := tests.New(t)
+
+	client.GetJSON("/api/tasks").AssertUnauthorized()
+}
+
 func TestTasksAPICRUD(t *testing.T) {
 	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"API User"},
+		"email":    {"api@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
 
 	// Create via JSON API
 	client.PostJSON("/api/tasks", map[string]any{
@@ -48,6 +60,11 @@ func TestTasksAPICRUD(t *testing.T) {
 
 func TestTasksAPIValidation(t *testing.T) {
 	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"API Val User"},
+		"email":    {"apival@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
 
 	client.PostJSON("/api/tasks", map[string]any{
 		"title": "aaa",

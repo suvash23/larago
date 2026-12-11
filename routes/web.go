@@ -24,6 +24,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		r.Post("/tasks", tasks.Store)
 		r.Patch("/tasks/{id}/toggle", tasks.Toggle)
 		r.Delete("/tasks/{id}", tasks.Destroy)
+
+		r.Get("/api/tasks", tasks.APIIndex)
+		r.Post("/api/tasks", tasks.APIStore)
+		r.Patch("/api/tasks/{id}/toggle", tasks.APIToggle)
+		r.Delete("/api/tasks/{id}", tasks.APIDestroy)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {
