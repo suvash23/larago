@@ -3,6 +3,8 @@ package tasks
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -18,18 +20,42 @@ import (
 
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r.Context())
-	tasks, err := db.Table("tasks").
-		WhereEq("user_id", user.ID).
-		Latest("created_at").
-		Get[models.Task](r.Context())
+	search := strings.TrimSpace(r.URL.Query().Get("q"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
+	const perPage = 10
+
+	base := db.Table("tasks").WhereEq("user_id", user.ID)
+	if search != "" {
+		base = base.WhereLike("title", "%"+search+"%", false)
+	}
+
+	total, err := base.Count(r.Context())
+	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index count failed", "error", err)
+		return web.Abort(http.StatusInternalServerError)
+	}
+
+	tasks, err := base.Latest("created_at").ForPage(page, perPage).Get[models.Task](r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
 	}
 
+	lastPage := (total + perPage - 1) / perPage
+	if lastPage < 1 {
+		lastPage = 1
+	}
+
 	return inertia.Render("Tasks/Index", inertia.Props{
-		"tasks": tasks,
-		"user":  user,
+		"tasks":    tasks,
+		"user":     user,
+		"search":   search,
+		"page":     page,
+		"lastPage": lastPage,
+		"total":    total,
 	})
 }
 
