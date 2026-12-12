@@ -1,9 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 
+type Priority = 'low' | 'medium' | 'high';
+
 interface Task {
     id: number;
     title: string;
+    priority: Priority;
+    due_date: string | null;
     completed: boolean;
     created_at: string;
 }
@@ -21,17 +25,50 @@ interface Props {
 
 type Filter = 'all' | 'active' | 'completed';
 
+const priorityStyles: Record<Priority, string> = {
+    low: 'bg-zinc-100 text-zinc-600',
+    medium: 'bg-amber-50 text-amber-700',
+    high: 'bg-red-50 text-red-700',
+};
+
 export default function Index({ tasks = [], user }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
+    const [editingId, setEditingId] = useState<number | null>(null);
+
     const { data, setData, post, processing, reset, errors } = useForm({
         title: '',
+        priority: 'medium' as Priority,
+        due_date: '',
+    });
+
+    const editForm = useForm({
+        title: '',
+        priority: 'medium' as Priority,
+        due_date: '',
     });
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
         post('/tasks', {
             preserveScroll: true,
-            onSuccess: () => reset('title'),
+            onSuccess: () => reset('title', 'due_date'),
+        });
+    };
+
+    const startEdit = (task: Task) => {
+        setEditingId(task.id);
+        editForm.setData({
+            title: task.title,
+            priority: task.priority || 'medium',
+            due_date: task.due_date ? task.due_date.slice(0, 10) : '',
+        });
+    };
+
+    const saveEdit = (e: FormEvent, id: number) => {
+        e.preventDefault();
+        editForm.patch(`/tasks/${id}`, {
+            preserveScroll: true,
+            onSuccess: () => setEditingId(null),
         });
     };
 
@@ -53,7 +90,7 @@ export default function Index({ tasks = [], user }: Props) {
 
     return (
         <div className="min-h-screen bg-zinc-50 px-4 py-12 text-zinc-900">
-            <div className="mx-auto max-w-xl">
+            <div className="mx-auto max-w-2xl">
                 <header className="mb-8 flex items-start justify-between">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight">Task Manager</h1>
@@ -76,13 +113,28 @@ export default function Index({ tasks = [], user }: Props) {
                 </header>
 
                 <form onSubmit={handleSubmit} className="mb-6">
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <input
                             type="text"
                             value={data.title}
                             onChange={(e) => setData('title', e.target.value)}
                             placeholder="What needs to be done?"
-                            className="flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm shadow-xs outline-none transition focus:border-zinc-900"
+                            className="min-w-48 flex-1 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm shadow-xs outline-none transition focus:border-zinc-900"
+                        />
+                        <select
+                            value={data.priority}
+                            onChange={(e) => setData('priority', e.target.value as Priority)}
+                            className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900"
+                        >
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                        </select>
+                        <input
+                            type="date"
+                            value={data.due_date}
+                            onChange={(e) => setData('due_date', e.target.value)}
+                            className="rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-zinc-900"
                         />
                         <button
                             type="submit"
@@ -129,32 +181,107 @@ export default function Index({ tasks = [], user }: Props) {
                             {filteredTasks.map((task) => (
                                 <li
                                     key={task.id}
-                                    className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-zinc-50"
+                                    className="px-4 py-3 transition hover:bg-zinc-50"
                                 >
-                                    <label className="flex flex-1 cursor-pointer items-center gap-3">
-                                        <input
-                                            type="checkbox"
-                                            checked={task.completed}
-                                            onChange={() => toggleTask(task.id)}
-                                            className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
-                                        />
-                                        <span
-                                            className={`text-sm ${
-                                                task.completed
-                                                    ? 'text-zinc-400 line-through'
-                                                    : 'text-zinc-800'
-                                            }`}
+                                    {editingId === task.id ? (
+                                        <form
+                                            onSubmit={(e) => saveEdit(e, task.id)}
+                                            className="flex flex-wrap items-center gap-2"
                                         >
-                                            {task.title}
-                                        </span>
-                                    </label>
-                                    <button
-                                        type="button"
-                                        onClick={() => deleteTask(task.id)}
-                                        className="rounded px-2 py-1 text-xs text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
-                                    >
-                                        Delete
-                                    </button>
+                                            <input
+                                                type="text"
+                                                value={editForm.data.title}
+                                                onChange={(e) =>
+                                                    editForm.setData('title', e.target.value)
+                                                }
+                                                className="min-w-40 flex-1 rounded border border-zinc-300 px-2.5 py-1.5 text-sm outline-none focus:border-zinc-900"
+                                            />
+                                            <select
+                                                value={editForm.data.priority}
+                                                onChange={(e) =>
+                                                    editForm.setData(
+                                                        'priority',
+                                                        e.target.value as Priority
+                                                    )
+                                                }
+                                                className="rounded border border-zinc-300 px-2 py-1.5 text-xs"
+                                            >
+                                                <option value="low">Low</option>
+                                                <option value="medium">Medium</option>
+                                                <option value="high">High</option>
+                                            </select>
+                                            <input
+                                                type="date"
+                                                value={editForm.data.due_date}
+                                                onChange={(e) =>
+                                                    editForm.setData('due_date', e.target.value)
+                                                }
+                                                className="rounded border border-zinc-300 px-2 py-1.5 text-xs"
+                                            />
+                                            <button
+                                                type="submit"
+                                                disabled={editForm.processing}
+                                                className="rounded bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-700"
+                                            >
+                                                Save
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingId(null)}
+                                                className="rounded px-2 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </form>
+                                    ) : (
+                                        <div className="flex items-center justify-between gap-3">
+                                            <label className="flex flex-1 cursor-pointer items-center gap-3">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={task.completed}
+                                                    onChange={() => toggleTask(task.id)}
+                                                    className="h-4 w-4 rounded border-zinc-300 accent-zinc-900"
+                                                />
+                                                <span
+                                                    className={`text-sm ${
+                                                        task.completed
+                                                            ? 'text-zinc-400 line-through'
+                                                            : 'text-zinc-800'
+                                                    }`}
+                                                >
+                                                    {task.title}
+                                                </span>
+                                                <span
+                                                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${
+                                                        priorityStyles[task.priority || 'medium']
+                                                    }`}
+                                                >
+                                                    {task.priority || 'medium'}
+                                                </span>
+                                                {task.due_date && (
+                                                    <span className="text-xs text-zinc-400">
+                                                        Due {task.due_date.slice(0, 10)}
+                                                    </span>
+                                                )}
+                                            </label>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => startEdit(task)}
+                                                    className="rounded px-2 py-1 text-xs text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => deleteTask(task.id)}
+                                                    className="rounded px-2 py-1 text-xs text-zinc-400 transition hover:bg-red-50 hover:text-red-600"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
                                 </li>
                             ))}
                         </ul>

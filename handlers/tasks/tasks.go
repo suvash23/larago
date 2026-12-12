@@ -1,8 +1,8 @@
 package tasks
 
 import (
+	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -23,6 +23,7 @@ func Index(r *web.Request) *web.Response {
 		Latest("created_at").
 		Get[models.Task](r.Context())
 	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
 	}
 
@@ -39,17 +40,15 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r.Context())
-	title := strings.TrimSpace(form.Title)
-
 	now := time.Now()
-	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), db.Values{
-		"user_id":    user.ID,
-		"title":      title,
-		"completed":  false,
-		"created_at": now,
-		"updated_at": now,
-	})
+	values := form.values(now)
+	values["user_id"] = user.ID
+	values["completed"] = false
+	values["created_at"] = now
+
+	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), values)
 	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
 	}
 
@@ -62,6 +61,36 @@ func Store(r *web.Request) *web.Response {
 		UserID: user.ID,
 		TaskID: task.ID,
 		Action: "created",
+	})
+
+	return web.Redirect("/")
+}
+
+func Update(r *web.Request) *web.Response {
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Abort(http.StatusBadRequest)
+	}
+
+	form, err := r.Validate[StoreTask]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	user := models.CurrentUser(r.Context())
+	_, err = db.Table("tasks").
+		WhereEq("id", id).
+		WhereEq("user_id", user.ID).
+		Update(r.Context(), form.values(time.Now()))
+	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
+		return web.Abort(http.StatusInternalServerError)
+	}
+
+	_ = event.Dispatch(r.Context(), events.TaskUpdated{
+		UserID: user.ID,
+		TaskID: id,
+		Action: "updated",
 	})
 
 	return web.Redirect("/")
@@ -84,6 +113,7 @@ func Toggle(r *web.Request) *web.Response {
 		"updated_at": time.Now(),
 	})
 	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
 	}
 
@@ -114,6 +144,7 @@ func Destroy(r *web.Request) *web.Response {
 	user := models.CurrentUser(r.Context())
 	_, err = db.Table("tasks").WhereEq("id", id).WhereEq("user_id", user.ID).Delete(r.Context())
 	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
 	}
 

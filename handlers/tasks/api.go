@@ -2,7 +2,6 @@ package tasks
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -33,16 +32,13 @@ func APIStore(r *web.Request) *web.Response {
 	}
 
 	user := models.CurrentUser(r.Context())
-	title := strings.TrimSpace(form.Title)
-
 	now := time.Now()
-	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), db.Values{
-		"user_id":    user.ID,
-		"title":      title,
-		"completed":  false,
-		"created_at": now,
-		"updated_at": now,
-	})
+	values := form.values(now)
+	values["user_id"] = user.ID
+	values["completed"] = false
+	values["created_at"] = now
+
+	task, err := db.Table("tasks").InsertReturning[models.Task](r.Context(), values)
 	if err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
@@ -56,6 +52,29 @@ func APIStore(r *web.Request) *web.Response {
 	res := web.JSON(map[string]any{"data": task})
 	res.Status = http.StatusCreated
 	return res
+}
+
+func APIUpdate(r *web.Request) *web.Response {
+	id, err := r.PathInt("id")
+	if err != nil {
+		return web.Abort(http.StatusBadRequest)
+	}
+
+	form, err := r.Validate[StoreTask]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	user := models.CurrentUser(r.Context())
+	updated, err := db.Table("tasks").
+		WhereEq("id", id).
+		WhereEq("user_id", user.ID).
+		UpdateReturning[models.Task](r.Context(), form.values(time.Now()))
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return web.JSON(map[string]any{"data": updated})
 }
 
 func APIToggle(r *web.Request) *web.Response {
