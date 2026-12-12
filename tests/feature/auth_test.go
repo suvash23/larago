@@ -14,6 +14,8 @@ func TestUnauthenticatedUserIsRedirectedToLogin(t *testing.T) {
 	client := tests.New(t)
 
 	client.Get("/").AssertRedirect("/login")
+	client.Get("/login").AssertOK().AssertInertia("Auth/Login")
+	client.Get("/register").AssertOK().AssertInertia("Auth/Register")
 }
 
 func TestUserCanRegisterAndLogout(t *testing.T) {

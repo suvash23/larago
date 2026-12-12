@@ -43,7 +43,7 @@ func (f *registerForm) Rules() validation.Rules {
 }
 
 func ShowLogin(r *web.Request) *web.Response {
-	return inertia.Render("Auth/Login", nil)
+	return inertia.Render("Auth/Login", inertia.Props{})
 }
 
 func Login(r *web.Request) *web.Response {
@@ -53,14 +53,18 @@ func Login(r *web.Request) *web.Response {
 	}
 
 	if err := auth.Attempt(r, strings.TrimSpace(form.Email), form.Password, true); err != nil {
-		return web.Fail(err)
+		return inertia.Render("Auth/Login", inertia.Props{
+			"errors": map[string]string{
+				"email": "Invalid email or password.",
+			},
+		})
 	}
 
 	return web.Redirect("/")
 }
 
 func ShowRegister(r *web.Request) *web.Response {
-	return inertia.Render("Auth/Register", nil)
+	return inertia.Render("Auth/Register", inertia.Props{})
 }
 
 func Register(r *web.Request) *web.Response {
