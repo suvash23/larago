@@ -21,6 +21,10 @@ interface User {
 interface Props {
     tasks: Task[];
     user?: User;
+    search?: string;
+    page?: number;
+    lastPage?: number;
+    total?: number;
 }
 
 type Filter = 'all' | 'active' | 'completed';
@@ -31,9 +35,17 @@ const priorityStyles: Record<Priority, string> = {
     high: 'bg-red-50 text-red-700',
 };
 
-export default function Index({ tasks = [], user }: Props) {
+export default function Index({
+    tasks = [],
+    user,
+    search = '',
+    page = 1,
+    lastPage = 1,
+    total = 0,
+}: Props) {
     const [filter, setFilter] = useState<Filter>('all');
     const [editingId, setEditingId] = useState<number | null>(null);
+    const [searchQuery, setSearchQuery] = useState(search);
 
     const { data, setData, post, processing, reset, errors } = useForm({
         title: '',
@@ -148,6 +160,24 @@ export default function Index({ tasks = [], user }: Props) {
                         <p className="mt-1.5 text-xs text-red-600">{errors.title}</p>
                     )}
                 </form>
+
+                <div className="mb-4 flex items-center gap-2">
+                    <input
+                        type="search"
+                        value={searchQuery}
+                        onChange={(e) => {
+                            const q = e.target.value;
+                            setSearchQuery(q);
+                            router.get(
+                                '/',
+                                { q, page: 1 },
+                                { preserveState: true, replace: true }
+                            );
+                        }}
+                        placeholder="Search tasks..."
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2 text-sm outline-none focus:border-zinc-900"
+                    />
+                </div>
 
                 <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-xs">
                     <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 text-xs text-zinc-500">
@@ -287,6 +317,44 @@ export default function Index({ tasks = [], user }: Props) {
                         </ul>
                     )}
                 </div>
+
+                {lastPage > 1 && (
+                    <div className="mt-4 flex items-center justify-between text-xs text-zinc-500">
+                        <span>
+                            Page {page} of {lastPage} ({total} total)
+                        </span>
+                        <div className="flex gap-2">
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() =>
+                                    router.get(
+                                        '/',
+                                        { q: searchQuery, page: page - 1 },
+                                        { preserveState: true }
+                                    )
+                                }
+                                className="rounded border border-zinc-300 bg-white px-3 py-1 transition hover:bg-zinc-100 disabled:opacity-40"
+                            >
+                                Previous
+                            </button>
+                            <button
+                                type="button"
+                                disabled={page >= lastPage}
+                                onClick={() =>
+                                    router.get(
+                                        '/',
+                                        { q: searchQuery, page: page + 1 },
+                                        { preserveState: true }
+                                    )
+                                }
+                                className="rounded border border-zinc-300 bg-white px-3 py-1 transition hover:bg-zinc-100 disabled:opacity-40"
+                            >
+                                Next
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );
