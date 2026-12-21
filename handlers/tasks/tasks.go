@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -10,13 +11,11 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
-	"go.laravel.com/queue"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/events"
-	"app/jobs"
 	"app/models"
 )
 
@@ -109,16 +108,9 @@ func Store(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
-	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
-		TaskID: task.ID,
-		Title:  task.Title,
-		Action: "created",
-	})
-	_ = event.Dispatch(r.Context(), events.TaskUpdated{
-		UserID: user.ID,
-		TaskID: task.ID,
-		Action: "created",
-	})
+	if err := dispatchTaskActivity(r.Context(), user.ID, task.ID, task.Title, "created"); err != nil {
+		return web.Fail(err)
+	}
 
 	return web.Redirect("/")
 }
@@ -151,11 +143,10 @@ func Update(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
-	_ = event.Dispatch(r.Context(), events.TaskUpdated{
-		UserID: user.ID,
-		TaskID: id,
-		Action: "updated",
-	})
+	task.Title = strings.TrimSpace(form.Title)
+	if err := dispatchTaskActivity(r.Context(), user.ID, id, task.Title, "updated"); err != nil {
+		return web.Fail(err)
+	}
 
 	return web.Redirect("/")
 }
@@ -188,16 +179,9 @@ func Toggle(r *web.Request) *web.Response {
 	if !task.Completed {
 		action = "completed"
 	}
-	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
-		TaskID: task.ID,
-		Title:  task.Title,
-		Action: action,
-	})
-	_ = event.Dispatch(r.Context(), events.TaskUpdated{
-		UserID: user.ID,
-		TaskID: task.ID,
-		Action: action,
-	})
+	if err := dispatchTaskActivity(r.Context(), user.ID, task.ID, task.Title, action); err != nil {
+		return web.Fail(err)
+	}
 
 	return web.Redirect("/")
 }
@@ -223,16 +207,18 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
-	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
-		TaskID: task.ID,
-		Title:  task.Title,
-		Action: "deleted",
-	})
-	_ = event.Dispatch(r.Context(), events.TaskUpdated{
-		UserID: user.ID,
-		TaskID: id,
-		Action: "deleted",
-	})
+	if err := dispatchTaskActivity(r.Context(), user.ID, task.ID, task.Title, "deleted"); err != nil {
+		return web.Fail(err)
+	}
 
 	return web.Redirect("/")
+}
+
+func dispatchTaskActivity(ctx context.Context, userID, taskID int64, title, action string) error {
+	return event.Dispatch(ctx, events.TaskUpdated{
+		UserID:    userID,
+		TaskID:    taskID,
+		TaskTitle: title,
+		Action:    action,
+	})
 }

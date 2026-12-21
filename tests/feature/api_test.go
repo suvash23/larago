@@ -69,6 +69,11 @@ func TestTasksAPICRUD(t *testing.T) {
 	// List via JSON API
 	client.GetJSON("/api/tasks").AssertOK()
 
+	// Update via JSON API
+	client.PatchJSON(fmt.Sprintf("/api/tasks/%d", task.ID), map[string]any{
+		"title": "Build a Go REST API",
+	}).AssertOK()
+
 	// Toggle via JSON API
 	client.PatchJSON(fmt.Sprintf("/api/tasks/%d/toggle", task.ID), nil).AssertOK()
 
@@ -79,6 +84,8 @@ func TestTasksAPICRUD(t *testing.T) {
 
 	// Delete via JSON API
 	client.DeleteJSON(fmt.Sprintf("/api/tasks/%d", task.ID)).AssertStatus(http.StatusNoContent)
+
+	client.AssertDatabaseCount("task_activities", 4)
 }
 
 func TestTasksAPIValidation(t *testing.T) {

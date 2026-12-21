@@ -6,10 +6,8 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
-	"go.laravel.com/queuetest"
 
 	"app/database/factories"
-	"app/jobs"
 	"app/models"
 	"app/tests"
 )
@@ -104,14 +102,13 @@ func TestTaskCanBeCreatedWithAValidDueDate(t *testing.T) {
 	})
 }
 
-func TestTaskLifecycleQueuesActivityJobs(t *testing.T) {
+func TestTaskLifecyclePersistsActivityHistory(t *testing.T) {
 	client := tests.New(t)
 	client.Post("/register", url.Values{
 		"name":     {"Test User"},
 		"email":    {"activity@example.com"},
 		"password": {"secret123"},
 	}).AssertRedirect("/")
-	queued := queuetest.New(client)
 
 	client.Post("/tasks", url.Values{
 		"title": {"Track release tasks"},
@@ -124,16 +121,36 @@ func TestTaskLifecycleQueuesActivityJobs(t *testing.T) {
 		t.Fatalf("expected task to be created: %v", err)
 	}
 
+	client.Patch(fmt.Sprintf("/tasks/%d", task.ID), url.Values{
+		"title":    {"Release testing checklist"},
+		"priority": {"medium"},
+	}).AssertRedirect("/")
 	client.Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).AssertRedirect("/")
 	client.Delete(fmt.Sprintf("/tasks/%d", task.ID)).AssertRedirect("/")
 
-	queued.AssertPushedTimes[jobs.LogTaskActivity](3)
-	for _, action := range []string{"created", "completed", "deleted"} {
-		queued.AssertPushed(func(job queuetest.Job[jobs.LogTaskActivity]) bool {
-			return job.Job.TaskID == task.ID &&
-				job.Job.Title == task.Title &&
-				job.Job.Action == action
-		})
+	activities, err := db.Table("task_activities").
+		WhereEq("task_id", task.ID).
+		OrderBy("id").
+		Get[models.TaskActivity](client.Context())
+	if err != nil {
+		t.Fatalf("expected task activity history: %v", err)
+	}
+
+	wantActions := []string{"created", "updated", "completed", "deleted"}
+	wantTitles := []string{
+		"Track release tasks",
+		"Release testing checklist",
+		"Release testing checklist",
+		"Release testing checklist",
+	}
+	if len(activities) != len(wantActions) {
+		t.Fatalf("got %d activity records, want %d", len(activities), len(wantActions))
+	}
+	for i, activity := range activities {
+		if activity.Action != wantActions[i] || activity.TaskTitle != wantTitles[i] {
+			t.Errorf("activity %d = (%q, %q), want (%q, %q)",
+				i, activity.Action, activity.TaskTitle, wantActions[i], wantTitles[i])
+		}
 	}
 }
 

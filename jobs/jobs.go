@@ -1,5 +1,3 @@
 package jobs
 
-var All = []any{
-	LogTaskActivity{},
-}
+var All []any
