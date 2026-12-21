@@ -6,15 +6,16 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 )
 
 type StoreTask struct {
-	Title    string `json:"title"`
-	Priority string `json:"priority"`
-	DueDate  string `json:"due_date"`
+	Title    string     `json:"title"`
+	Priority string     `json:"priority"`
+	DueDate  *date.Date `json:"due_date"`
 }
 
 func (f *StoreTask) Rules() validation.Rules {
@@ -31,10 +32,8 @@ func (f StoreTask) values(now time.Time) db.Values {
 	}
 
 	var dueDate any
-	if d := strings.TrimSpace(f.DueDate); d != "" {
-		if parsed, err := time.Parse("2006-01-02", d); err == nil {
-			dueDate = parsed
-		}
+	if f.DueDate != nil {
+		dueDate = *f.DueDate
 	}
 
 	return db.Values{

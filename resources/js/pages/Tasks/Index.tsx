@@ -22,6 +22,7 @@ interface Props {
     tasks: Task[];
     user?: User;
     search?: string;
+    sort?: 'created' | 'priority' | 'due_date';
     page?: number;
     lastPage?: number;
     total?: number;
@@ -99,10 +100,19 @@ function CalendarIcon({ className = 'size-4' }: { className?: string }) {
     );
 }
 
-export default function Index({ tasks, user, search = '', page = 1, lastPage = 1, total = 0 }: Props) {
+export default function Index({
+    tasks,
+    user,
+    search = '',
+    sort = 'created',
+    page = 1,
+    lastPage = 1,
+    total = 0,
+}: Props) {
     const [filter, setFilter] = useState<Filter>('all');
     const [editingId, setEditingId] = useState<number | null>(null);
     const [searchQuery, setSearchQuery] = useState(search);
+    const [sortQuery, setSortQuery] = useState(sort);
 
     const { data, setData, post, processing, reset, errors } = useForm({
         title: '',
@@ -117,14 +127,14 @@ export default function Index({ tasks, user, search = '', page = 1, lastPage = 1
     });
 
     useEffect(() => {
-        if (searchQuery === search) return;
+        if (searchQuery === search && sortQuery === sort) return;
 
         const timeout = window.setTimeout(() => {
-            router.get('/', { q: searchQuery, page: 1 }, { preserveState: true, replace: true });
+            router.get('/', { q: searchQuery, sort: sortQuery, page: 1 }, { preserveState: true, replace: true });
         }, 300);
 
         return () => window.clearTimeout(timeout);
-    }, [searchQuery, search]);
+    }, [searchQuery, search, sortQuery, sort]);
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
@@ -305,6 +315,16 @@ export default function Index({ tasks, user, search = '', page = 1, lastPage = 1
                                     className="h-10 w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-9 pr-3 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-3 focus:ring-zinc-100"
                                 />
                             </div>
+                            <select
+                                value={sortQuery}
+                                onChange={(e) => setSortQuery(e.target.value as 'created' | 'priority' | 'due_date')}
+                                aria-label="Sort tasks"
+                                className="h-10 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-600 outline-none transition focus:border-zinc-400"
+                            >
+                                <option value="created">Newest first</option>
+                                <option value="priority">Priority</option>
+                                <option value="due_date">Due date</option>
+                            </select>
                             <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-1">
                                 {(['all', 'active', 'completed'] as Filter[]).map((filterOption) => (
                                     <button
@@ -520,7 +540,11 @@ export default function Index({ tasks, user, search = '', page = 1, lastPage = 1
                                     type="button"
                                     disabled={page <= 1}
                                     onClick={() =>
-                                        router.get('/', { q: searchQuery, page: page - 1 }, { preserveState: true })
+                                        router.get(
+                                            '/',
+                                            { q: searchQuery, sort: sortQuery, page: page - 1 },
+                                            { preserveState: true },
+                                        )
                                     }
                                     className="rounded-lg border border-zinc-200 bg-white px-3 py-2 font-medium transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
@@ -530,7 +554,11 @@ export default function Index({ tasks, user, search = '', page = 1, lastPage = 1
                                     type="button"
                                     disabled={page >= lastPage}
                                     onClick={() =>
-                                        router.get('/', { q: searchQuery, page: page + 1 }, { preserveState: true })
+                                        router.get(
+                                            '/',
+                                            { q: searchQuery, sort: sortQuery, page: page + 1 },
+                                            { preserveState: true },
+                                        )
                                     }
                                     className="rounded-lg border border-zinc-200 bg-white px-3 py-2 font-medium transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
                                 >

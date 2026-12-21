@@ -65,3 +65,68 @@ func TestCanCreateToggleAndDeleteTask(t *testing.T) {
 		t.Fatalf("expected task to be deleted")
 	}
 }
+
+func TestTaskDueDateMustBeARealDate(t *testing.T) {
+	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"Test User"},
+		"email":    {"due-date@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
+
+	client.From("/").
+		Post("/tasks", url.Values{
+			"title":    {"Invalid due date task"},
+			"due_date": {"2026-02-30"},
+		}).
+		AssertRedirectBackWithErrors("due_date")
+}
+
+func TestTaskCanBeCreatedWithAValidDueDate(t *testing.T) {
+	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"Test User"},
+		"email":    {"valid-due-date@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
+
+	client.Post("/tasks", url.Values{
+		"title":    {"Plan the next release"},
+		"due_date": {"2026-12-31"},
+	}).AssertRedirect("/")
+
+	client.AssertDatabaseHas("tasks", db.Values{
+		"title":    "Plan the next release",
+		"due_date": "2026-12-31",
+	})
+}
+
+func TestTasksCanBeSortedByPriority(t *testing.T) {
+	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"Test User"},
+		"email":    {"sorting@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
+
+	client.Post("/tasks", url.Values{
+		"title":    {"Low priority task"},
+		"priority": {"low"},
+	}).AssertRedirect("/")
+	client.Post("/tasks", url.Values{
+		"title":    {"High priority task"},
+		"priority": {"high"},
+	}).AssertRedirect("/")
+	client.Post("/tasks", url.Values{
+		"title":    {"Medium priority task"},
+		"priority": {"medium"},
+	}).AssertRedirect("/")
+
+	client.Get("/?sort=priority").
+		AssertOK().
+		AssertInertia("Tasks/Index").
+		AssertProp("sort", "priority").
+		AssertProp("tasks.0.title", "High priority task").
+		AssertProp("tasks.1.title", "Medium priority task").
+		AssertProp("tasks.2.title", "Low priority task")
+}

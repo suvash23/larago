@@ -3,7 +3,6 @@ package tasks
 import (
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +10,8 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/queue"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/events"
@@ -18,13 +19,31 @@ import (
 	"app/models"
 )
 
+type taskFilters struct {
+	Search string `json:"q"`
+	Sort   string `json:"sort"`
+	Page   int    `json:"page"`
+}
+
+func (f *taskFilters) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Page, rule.Min(1)),
+		rule.Field(&f.Sort, rule.In("created", "priority", "due_date")),
+	)
+}
+
 func Index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r.Context())
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
-	if page < 1 {
-		page = 1
+	filters := taskFilters{
+		Sort: "created",
+		Page: 1,
 	}
+	if err := r.QueryInto(&filters); err != nil {
+		return web.Fail(err)
+	}
+
+	search := strings.TrimSpace(filters.Search)
+	page := filters.Page
 	const perPage = 10
 
 	base := db.Table("tasks").WhereEq("user_id", user.ID)
@@ -38,7 +57,17 @@ func Index(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
-	tasks, err := base.Latest("created_at").ForPage(page, perPage).Get[models.Task](r.Context())
+	ordered := base.Reorder()
+	switch filters.Sort {
+	case "priority":
+		ordered = ordered.InOrderOf("priority", "high", "medium", "low").OrderBy("id")
+	case "due_date":
+		ordered = ordered.OrderBy("due_date").OrderBy("id")
+	default:
+		ordered = ordered.Latest("created_at").OrderBy("id")
+	}
+
+	tasks, err := ordered.ForPage(page, perPage).Get[models.Task](r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
@@ -53,6 +82,7 @@ func Index(r *web.Request) *web.Response {
 		"tasks":    tasks,
 		"user":     user,
 		"search":   search,
+		"sort":     filters.Sort,
 		"page":     page,
 		"lastPage": lastPage,
 		"total":    total,
