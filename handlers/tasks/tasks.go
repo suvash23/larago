@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/inertia"
@@ -128,6 +129,14 @@ func Update(r *web.Request) *web.Response {
 		return web.Abort(http.StatusBadRequest)
 	}
 
+	task, err := db.Table("tasks").Find[models.Task](r.Context(), id)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := auth.Authorize(r, models.UpdateTask(&task)); err != nil {
+		return web.Fail(err)
+	}
+
 	form, err := r.Validate[StoreTask]()
 	if err != nil {
 		return web.Fail(err)
@@ -136,7 +145,6 @@ func Update(r *web.Request) *web.Response {
 	user := models.CurrentUser(r.Context())
 	_, err = db.Table("tasks").
 		WhereEq("id", id).
-		WhereEq("user_id", user.ID).
 		Update(r.Context(), form.values(time.Now()))
 	if err != nil {
 		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
@@ -158,11 +166,14 @@ func Toggle(r *web.Request) *web.Response {
 		return web.Abort(http.StatusBadRequest)
 	}
 
-	user := models.CurrentUser(r.Context())
-	task, err := db.Table("tasks").WhereEq("user_id", user.ID).Find[models.Task](r.Context(), id)
+	task, err := db.Table("tasks").Find[models.Task](r.Context(), id)
 	if err != nil {
 		return web.Abort(http.StatusNotFound)
 	}
+	if err := auth.Authorize(r, models.ToggleTask(&task)); err != nil {
+		return web.Fail(err)
+	}
+	user := models.CurrentUser(r.Context())
 
 	_, err = db.Table("tasks").WhereEq("id", id).Update(r.Context(), db.Values{
 		"completed":  !task.Completed,
@@ -197,8 +208,16 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Abort(http.StatusBadRequest)
 	}
 
+	task, err := db.Table("tasks").Find[models.Task](r.Context(), id)
+	if err != nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	if err := auth.Authorize(r, models.DeleteTask(&task)); err != nil {
+		return web.Fail(err)
+	}
 	user := models.CurrentUser(r.Context())
-	_, err = db.Table("tasks").WhereEq("id", id).WhereEq("user_id", user.ID).Delete(r.Context())
+
+	_, err = db.Table("tasks").WhereEq("id", id).Delete(r.Context())
 	if err != nil {
 		slog.ErrorContext(r.Context(), "tasks.Index query failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)

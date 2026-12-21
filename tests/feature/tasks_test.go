@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/db"
 
+	"app/database/factories"
 	"app/models"
 	"app/tests"
 )
@@ -129,4 +130,46 @@ func TestTasksCanBeSortedByPriority(t *testing.T) {
 		AssertProp("tasks.0.title", "High priority task").
 		AssertProp("tasks.1.title", "Medium priority task").
 		AssertProp("tasks.2.title", "Low priority task")
+}
+
+func TestUsersCannotMutateAnotherUsersTask(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	other := client.Create(factories.User)
+
+	client.ActingAs(&owner).
+		Post("/tasks", url.Values{
+			"title":    {"Owners private task"},
+			"priority": {"medium"},
+		}).
+		AssertRedirect("/")
+
+	task, err := db.Table("tasks").
+		WhereEq("title", "Owners private task").
+		First[models.Task](client.Context())
+	if err != nil {
+		t.Fatalf("expected task to be created: %v", err)
+	}
+
+	client.ActingAs(&other).
+		Patch(fmt.Sprintf("/tasks/%d", task.ID), url.Values{
+			"title":    {"Changed by someone else"},
+			"priority": {"high"},
+		}).
+		AssertNotFound()
+
+	client.ActingAs(&other).
+		Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).
+		AssertNotFound()
+
+	client.ActingAs(&other).
+		Delete(fmt.Sprintf("/tasks/%d", task.ID)).
+		AssertNotFound()
+
+	client.AssertDatabaseHas("tasks", db.Values{
+		"id":        task.ID,
+		"user_id":   owner.ID,
+		"title":     "Owners private task",
+		"completed": false,
+	})
 }
