@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/queuetest"
 
 	"app/database/factories"
+	"app/jobs"
 	"app/models"
 	"app/tests"
 )
@@ -100,6 +102,39 @@ func TestTaskCanBeCreatedWithAValidDueDate(t *testing.T) {
 		"title":    "Plan the next release",
 		"due_date": "2026-12-31",
 	})
+}
+
+func TestTaskLifecycleQueuesActivityJobs(t *testing.T) {
+	client := tests.New(t)
+	client.Post("/register", url.Values{
+		"name":     {"Test User"},
+		"email":    {"activity@example.com"},
+		"password": {"secret123"},
+	}).AssertRedirect("/")
+	queued := queuetest.New(client)
+
+	client.Post("/tasks", url.Values{
+		"title": {"Track release tasks"},
+	}).AssertRedirect("/")
+
+	task, err := db.Table("tasks").
+		WhereEq("title", "Track release tasks").
+		First[models.Task](client.Context())
+	if err != nil {
+		t.Fatalf("expected task to be created: %v", err)
+	}
+
+	client.Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).AssertRedirect("/")
+	client.Delete(fmt.Sprintf("/tasks/%d", task.ID)).AssertRedirect("/")
+
+	queued.AssertPushedTimes[jobs.LogTaskActivity](3)
+	for _, action := range []string{"created", "completed", "deleted"} {
+		queued.AssertPushed(func(job queuetest.Job[jobs.LogTaskActivity]) bool {
+			return job.Job.TaskID == task.ID &&
+				job.Job.Title == task.Title &&
+				job.Job.Action == action
+		})
+	}
 }
 
 func TestTasksCanBeSortedByPriority(t *testing.T) {

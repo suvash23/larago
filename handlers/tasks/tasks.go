@@ -223,6 +223,11 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
+	_, _ = queue.Dispatch(r.Context(), jobs.LogTaskActivity{
+		TaskID: task.ID,
+		Title:  task.Title,
+		Action: "deleted",
+	})
 	_ = event.Dispatch(r.Context(), events.TaskUpdated{
 		UserID: user.ID,
 		TaskID: id,
