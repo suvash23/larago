@@ -9,4 +9,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000003_create_tasks_table", Run: createTasksTable},
 	{Name: "0001_01_01_000004_add_user_id_to_tasks_table", Run: addUserIDToTasksTable},
 	{Name: "0001_01_01_000005_add_priority_and_due_date_to_tasks_table", Run: addPriorityAndDueDateToTasksTable},
+	{Name: "0001_01_01_000006_add_api_token_hash_to_users_table", Run: addAPITokenHashToUsersTable},
 }
