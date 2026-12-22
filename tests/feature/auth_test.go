@@ -33,6 +33,19 @@ func TestUserCanRegisterAndLogout(t *testing.T) {
 		t.Fatalf("expected user to be created in database")
 	}
 
+	user, err := db.Table("users").WhereEq("email", "alice@example.com").First[models.User](client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspaceID, err := models.WorkspaceIDForUser(client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := db.Table("workspaces").Find[models.Workspace](client.Context(), workspaceID)
+	if err != nil || workspace.OwnerUserID != user.ID {
+		t.Fatalf("expected registered user to own their initial workspace: workspace=%+v err=%v", workspace, err)
+	}
+
 	client.Get("/app").AssertOK().AssertInertia("Tasks/Index")
 
 	client.Post("/logout", nil).AssertRedirect("/login")

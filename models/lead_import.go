@@ -21,7 +21,8 @@ const (
 
 type LeadImport struct {
 	ID            int64                   `json:"id"`
-	UserID        int64                   `json:"user_id"`
+	WorkspaceID   int64                   `json:"workspace_id"`
+	UserID        *int64                  `json:"user_id"`
 	Status        string                  `json:"status"`
 	FilePath      string                  `json:"-"`
 	FileName      string                  `json:"file_name"`
@@ -44,5 +45,6 @@ type LeadImport struct {
 	CreatedAt     time.Time               `json:"created_at"`
 	UpdatedAt     time.Time               `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User      *User      `json:"user,omitzero" model:"belongs_to"`
+	Workspace *Workspace `json:"workspace,omitzero" model:"belongs_to"`
 }

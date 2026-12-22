@@ -13,4 +13,5 @@ var All = []db.Migration{
 	{Name: "2026_12_21_191514_create_task_activities_table", Run: createTaskActivitiesTable},
 	{Name: "2026_12_22_172744_create_task_reminders_table", Run: createTaskRemindersTable},
 	{Name: "2026_12_24_000001_create_lead_import_tables", Run: createLeadImportTables},
+	{Name: "2026_12_24_000002_create_workspaces_and_members_tables", Run: createWorkspacesAndMembersTables},
 }

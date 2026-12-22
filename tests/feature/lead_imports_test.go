@@ -58,12 +58,16 @@ func TestLeadImportUploadMapsAndQueuesForOwner(t *testing.T) {
 		AssertRedirect(fmt.Sprintf("/lead-imports/%d", importRecord.ID))
 
 	queued.AssertPushed(func(job queuetest.Job[jobs.ProcessLeadImport]) bool {
-		return job.Job.ImportID == importRecord.ID
+		return job.Job.ImportID == importRecord.ID &&
+			job.Job.WorkspaceID == importRecord.WorkspaceID
 	})
 
 	other := client.Create(factories.User)
 	client.ActingAs(&other).
 		Get(fmt.Sprintf("/lead-imports/%d", importRecord.ID)).
+		AssertNotFound()
+	client.ActingAs(&other).
+		Post(fmt.Sprintf("/lead-imports/%d/start", importRecord.ID), url.Values{}).
 		AssertNotFound()
 }
 
@@ -98,7 +102,10 @@ func TestLeadImportDuplicatePoliciesAndRowErrors(t *testing.T) {
 				"phone":      3,
 			}, test.mode)
 
-			client.Attempt(jobs.ProcessLeadImport{ImportID: importRecord.ID}).AssertSucceeded()
+			client.Attempt(jobs.ProcessLeadImport{
+				ImportID:    importRecord.ID,
+				WorkspaceID: importRecord.WorkspaceID,
+			}).AssertSucceeded()
 
 			updated, err := db.Table("lead_imports").Find[models.LeadImport](client.Context(), importRecord.ID)
 			if err != nil {
@@ -151,7 +158,10 @@ func TestLeadImportProcessesAcrossChunks(t *testing.T) {
 		"last_name":  1,
 		"email":      2,
 	}, models.LeadImportDuplicateSkip)
-	client.Attempt(jobs.ProcessLeadImport{ImportID: importRecord.ID}).AssertSucceeded()
+	client.Attempt(jobs.ProcessLeadImport{
+		ImportID:    importRecord.ID,
+		WorkspaceID: importRecord.WorkspaceID,
+	}).AssertSucceeded()
 
 	updated, err := db.Table("lead_imports").Find[models.LeadImport](client.Context(), importRecord.ID)
 	if err != nil {
@@ -182,7 +192,7 @@ func TestLeadImportLimitsWorkPerAttempt(t *testing.T) {
 		"last_name":  1,
 		"email":      2,
 	}, models.LeadImportDuplicateAllow)
-	more, err := actions.ProcessLeadImport(client.Context(), importRecord.ID)
+	more, err := actions.ProcessLeadImport(client.Context(), importRecord.ID, importRecord.WorkspaceID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +226,10 @@ func TestLeadImportDispatchesContinuation(t *testing.T) {
 		"last_name":  1,
 		"email":      2,
 	}, models.LeadImportDuplicateAllow)
-	client.Attempt(jobs.ProcessLeadImport{ImportID: importRecord.ID}).AssertSucceeded()
+	client.Attempt(jobs.ProcessLeadImport{
+		ImportID:    importRecord.ID,
+		WorkspaceID: importRecord.WorkspaceID,
+	}).AssertSucceeded()
 
 	updated, err := db.Table("lead_imports").Find[models.LeadImport](client.Context(), importRecord.ID)
 	if err != nil {
@@ -227,6 +240,60 @@ func TestLeadImportDispatchesContinuation(t *testing.T) {
 		updated.InsertedCount != rowCount {
 		t.Fatalf("continuation summary = status %q, processed %d, inserted %d",
 			updated.Status, updated.ProcessedRows, updated.InsertedCount)
+	}
+}
+
+func TestLeadImportJobRequiresItsWorkspaceIdentity(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk("local"))
+	owner := client.Create(factories.User)
+	other := client.Create(factories.User)
+	importRecord := createLeadImport(t, client, owner, "first_name,last_name,email\nAda,Lovelace,ada@example.com\n", map[string]int{
+		"first_name": 0,
+		"last_name":  1,
+		"email":      2,
+	}, models.LeadImportDuplicateSkip)
+	otherWorkspaceID, err := models.WorkspaceIDForUser(client.Context(), other.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := actions.ProcessLeadImport(client.Context(), importRecord.ID, otherWorkspaceID); err == nil {
+		t.Fatal("expected import processing to reject a mismatched workspace")
+	}
+
+	updated, err := db.Table("lead_imports").Find[models.LeadImport](client.Context(), importRecord.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != models.LeadImportStatusQueued || updated.ProcessedRows != 0 {
+		t.Fatalf("mismatched workspace job changed import: status=%q processed=%d", updated.Status, updated.ProcessedRows)
+	}
+	count, err := db.Table("leads").WhereEq("workspace_id", importRecord.WorkspaceID).Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("mismatched workspace job created %d leads", count)
+	}
+}
+
+func TestLeadImportJobResolvesWorkspaceForLegacyPayload(t *testing.T) {
+	client := tests.New(t, laraveltest.FakeDisk("local"))
+	owner := client.Create(factories.User)
+	importRecord := createLeadImport(t, client, owner, "first_name,last_name,email\nAda,Lovelace,ada@example.com\n", map[string]int{
+		"first_name": 0,
+		"last_name":  1,
+		"email":      2,
+	}, models.LeadImportDuplicateSkip)
+
+	client.Attempt(jobs.ProcessLeadImport{ImportID: importRecord.ID}).AssertSucceeded()
+
+	updated, err := db.Table("lead_imports").Find[models.LeadImport](client.Context(), importRecord.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != models.LeadImportStatusCompleted || updated.InsertedCount != 1 {
+		t.Fatalf("legacy queued job did not finish its import: status=%q inserted=%d", updated.Status, updated.InsertedCount)
 	}
 }
 
@@ -254,7 +321,10 @@ func TestLeadImportProcessesOneHundredThousandRows(t *testing.T) {
 		"last_name":  1,
 		"email":      2,
 	}, models.LeadImportDuplicateSkip)
-	client.Attempt(jobs.ProcessLeadImport{ImportID: importRecord.ID}).AssertSucceeded()
+	client.Attempt(jobs.ProcessLeadImport{
+		ImportID:    importRecord.ID,
+		WorkspaceID: importRecord.WorkspaceID,
+	}).AssertSucceeded()
 
 	updated, err := db.Table("lead_imports").Find[models.LeadImport](client.Context(), importRecord.ID)
 	if err != nil {
@@ -291,12 +361,17 @@ func createLeadImport(
 		t.Fatal(err)
 	}
 	path := fmt.Sprintf("lead-imports/%d.csv", user.ID)
+	workspaceID, err := models.WorkspaceIDForUser(client.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := storage.Put(client.Context(), path, []byte(content)); err != nil {
 		t.Fatal(err)
 	}
 
 	now := client.Now()
 	importRecord, err := db.Table("lead_imports").InsertReturning[models.LeadImport](client.Context(), db.Values{
+		"workspace_id":   workspaceID,
 		"user_id":        user.ID,
 		"status":         models.LeadImportStatusQueued,
 		"file_path":      path,

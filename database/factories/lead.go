@@ -13,7 +13,7 @@ var Lead = factory.New(func(fake *factory.Faker) models.Lead {
 		LastName:  fake.Name(),
 		Email:     new(fake.Unique().Email()),
 	}
-}).For("user", User)
+}).For("workspace", Workspace)
 
 var LeadImport = factory.New(func(_ *factory.Faker) models.LeadImport {
 	return models.LeadImport{
@@ -26,7 +26,7 @@ var LeadImport = factory.New(func(_ *factory.Faker) models.LeadImport {
 		Mapping:       db.NewJSON(map[string]int{}),
 		DuplicateMode: models.LeadImportDuplicateSkip,
 	}
-}).For("user", User)
+}).For("workspace", Workspace)
 
 var LeadImportError = factory.New(func(_ *factory.Faker) models.LeadImportError {
 	return models.LeadImportError{

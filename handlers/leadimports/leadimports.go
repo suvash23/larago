@@ -55,9 +55,14 @@ type importTimings struct {
 }
 
 func Index(r *web.Request) *web.Response {
-	user := models.CurrentUser(r.Context())
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "lead imports workspace lookup failed", "error", err)
+		return web.Abort(http.StatusInternalServerError)
+	}
+
 	imports, err := db.Table("lead_imports").
-		WhereEq("user_id", user.ID).
+		WhereEq("workspace_id", workspaceID).
 		OrderByDesc("created_at").
 		OrderByDesc("id").
 		Limit(50).
@@ -75,11 +80,22 @@ func Index(r *web.Request) *web.Response {
 	return inertia.Render("LeadImports/Index", inertia.Props{"imports": summaries})
 }
 
-func Create(*web.Request) *web.Response {
+func Create(r *web.Request) *web.Response {
+	if _, err := currentWorkspaceID(r); err != nil {
+		slog.ErrorContext(r.Context(), "lead import creation workspace lookup failed", "error", err)
+		return web.Abort(http.StatusInternalServerError)
+	}
+
 	return inertia.Render("LeadImports/Create", inertia.Props{"maxFileBytes": maxLeadImportBytes})
 }
 
 func Store(r *web.Request) *web.Response {
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		slog.ErrorContext(r.Context(), "lead import upload workspace lookup failed", "error", err)
+		return web.Abort(http.StatusInternalServerError)
+	}
+
 	form, err := r.Validate[StoreLeadImport]()
 	if err != nil {
 		return web.Fail(err)
@@ -107,6 +123,7 @@ func Store(r *web.Request) *web.Response {
 
 	now := date.Now(r)
 	created, err := db.Table("lead_imports").InsertReturning[models.LeadImport](r, db.Values{
+		"workspace_id":   workspaceID,
 		"user_id":        models.CurrentUser(r.Context()).ID,
 		"status":         models.LeadImportStatusMapping,
 		"file_path":      filePath,
@@ -191,7 +208,7 @@ func Start(r *web.Request) *web.Response {
 	err = db.Transaction(r, func(tx context.Context) error {
 		imports, err := db.Table("lead_imports").
 			WhereEq("id", importRecord.ID).
-			WhereEq("user_id", models.CurrentUser(r.Context()).ID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
 			LockForUpdate().
 			Limit(1).
 			Get[models.LeadImport](tx)
@@ -204,6 +221,7 @@ func Start(r *web.Request) *web.Response {
 
 		_, err = db.Table("lead_imports").
 			WhereEq("id", importRecord.ID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
 			Update(tx, db.Values{
 				"mapping":        db.NewJSON(mapping),
 				"duplicate_mode": form.DuplicateMode,
@@ -223,10 +241,13 @@ func Start(r *web.Request) *web.Response {
 		return web.Redirect(fmt.Sprintf("/lead-imports/%d", importRecord.ID))
 	}
 
-	if _, err := queue.Dispatch(r, jobs.ProcessLeadImport{ImportID: importRecord.ID}); err != nil {
+	if _, err := queue.Dispatch(r, jobs.ProcessLeadImport{
+		ImportID:    importRecord.ID,
+		WorkspaceID: importRecord.WorkspaceID,
+	}); err != nil {
 		_, updateErr := db.Table("lead_imports").
 			WhereEq("id", importRecord.ID).
-			WhereEq("user_id", models.CurrentUser(r.Context()).ID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
 			WhereEq("status", models.LeadImportStatusQueued).
 			Update(r, db.Values{
 				"status":     models.LeadImportStatusMapping,
@@ -296,7 +317,7 @@ func Cancel(r *web.Request) *web.Response {
 		now := date.Now(r)
 		_, err := db.Table("lead_imports").
 			WhereEq("id", importRecord.ID).
-			WhereEq("user_id", models.CurrentUser(r.Context()).ID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
 			WhereIn("status", []string{
 				models.LeadImportStatusMapping,
 				models.LeadImportStatusQueued,
@@ -364,9 +385,14 @@ func pathImportID(r *web.Request) (int64, *web.Response) {
 }
 
 func ownedImport(r *web.Request, id int64) (models.LeadImport, bool, error) {
+	workspaceID, err := currentWorkspaceID(r)
+	if err != nil {
+		return models.LeadImport{}, false, err
+	}
+
 	imports, err := db.Table("lead_imports").
 		WhereEq("id", id).
-		WhereEq("user_id", models.CurrentUser(r.Context()).ID).
+		WhereEq("workspace_id", workspaceID).
 		Limit(1).
 		Get[models.LeadImport](r)
 	if err != nil {
@@ -377,6 +403,10 @@ func ownedImport(r *web.Request, id int64) (models.LeadImport, bool, error) {
 	}
 
 	return imports[0], true, nil
+}
+
+func currentWorkspaceID(r *web.Request) (int64, error) {
+	return models.WorkspaceIDForUser(r, models.CurrentUser(r.Context()).ID)
 }
 
 func summarizeImport(importRecord models.LeadImport) importSummary {

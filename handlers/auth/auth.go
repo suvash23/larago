@@ -1,11 +1,13 @@
 package auth
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -13,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -78,15 +81,26 @@ func Register(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
-	now := time.Now()
-	user, err := db.Table("users").InsertReturning[models.User](r.Context(), db.Values{
-		"name":       strings.TrimSpace(form.Name),
-		"email":      strings.TrimSpace(strings.ToLower(form.Email)),
-		"password":   hashed,
-		"created_at": now,
-		"updated_at": now,
+	var user models.User
+	err = db.Transaction(r, func(tx context.Context) error {
+		now := date.Now(tx)
+		created, err := db.Table("users").InsertReturning[models.User](tx, db.Values{
+			"name":       strings.TrimSpace(form.Name),
+			"email":      strings.TrimSpace(strings.ToLower(form.Email)),
+			"password":   hashed,
+			"created_at": now,
+			"updated_at": now,
+		})
+		if err != nil {
+			return err
+		}
+		user = created
+
+		_, err = actions.CreateWorkspace(tx, user.ID, models.DefaultWorkspaceName)
+		return err
 	})
 	if err != nil {
+		slog.ErrorContext(r.Context(), "registration and initial workspace creation failed", "error", err)
 		return web.Abort(http.StatusInternalServerError)
 	}
 

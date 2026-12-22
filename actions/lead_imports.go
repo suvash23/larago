@@ -48,8 +48,8 @@ type leadImportChunkResult struct {
 	completed    bool
 }
 
-func ProcessLeadImport(ctx context.Context, importID int64) (bool, error) {
-	source, importRecord, exists, err := openLeadImport(ctx, importID)
+func ProcessLeadImport(ctx context.Context, importID, workspaceID int64) (bool, error) {
+	source, importRecord, exists, err := openLeadImport(ctx, importID, workspaceID)
 	if err != nil {
 		return false, err
 	}
@@ -91,8 +91,11 @@ func ProcessLeadImport(ctx context.Context, importID int64) (bool, error) {
 	return true, nil
 }
 
-func openLeadImport(ctx context.Context, importID int64) (*storage.File, models.LeadImport, bool, error) {
-	imports, err := db.Table("lead_imports").WhereEq("id", importID).Limit(1).Get[models.LeadImport](ctx)
+func openLeadImport(ctx context.Context, importID, workspaceID int64) (*storage.File, models.LeadImport, bool, error) {
+	imports, err := db.Table("lead_imports").
+		WhereEq("id", importID).
+		Limit(1).
+		Get[models.LeadImport](ctx)
 	if err != nil {
 		return nil, models.LeadImport{}, false, fmt.Errorf("load lead import %d: %w", importID, err)
 	}
@@ -100,6 +103,10 @@ func openLeadImport(ctx context.Context, importID int64) (*storage.File, models.
 		return nil, models.LeadImport{}, false, nil
 	}
 	importRecord := imports[0]
+	if importRecord.WorkspaceID != workspaceID {
+		return nil, models.LeadImport{}, false,
+			fmt.Errorf("lead import %d does not belong to workspace %d", importID, workspaceID)
+	}
 	if isTerminalLeadImport(importRecord.Status) {
 		return nil, importRecord, false, nil
 	}
@@ -143,6 +150,7 @@ func processLeadImportChunk(ctx context.Context, importRecord models.LeadImport,
 	err := db.Transaction(ctx, func(tx context.Context) error {
 		imports, err := db.Table("lead_imports").
 			WhereEq("id", importRecord.ID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
 			LockForUpdate().
 			Limit(1).
 			Get[models.LeadImport](tx)
@@ -180,7 +188,10 @@ func processLeadImportChunk(ctx context.Context, importRecord models.LeadImport,
 			current.FinishedAt = &now
 			values["status"] = models.LeadImportStatusCompleted
 			values["finished_at"] = now
-			_, err := db.Table("lead_imports").WhereEq("id", importRecord.ID).Update(tx, values)
+			_, err := db.Table("lead_imports").
+				WhereEq("id", importRecord.ID).
+				WhereEq("workspace_id", importRecord.WorkspaceID).
+				Update(tx, values)
 			result.completed = err == nil
 			result.importRecord = current
 			return err
@@ -213,7 +224,10 @@ func processLeadImportChunk(ctx context.Context, importRecord models.LeadImport,
 			values["finished_at"] = now
 			result.completed = true
 		}
-		_, err = db.Table("lead_imports").WhereEq("id", importRecord.ID).Update(tx, values)
+		_, err = db.Table("lead_imports").
+			WhereEq("id", importRecord.ID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
+			Update(tx, values)
 		result.importRecord = current
 
 		return err
@@ -263,20 +277,20 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 
 	existingByEmail := make(map[string]models.Lead, len(validEmails))
 	if importRecord.DuplicateMode != models.LeadImportDuplicateAllow && len(validEmails) > 0 {
-		users, err := db.Table("users").
-			WhereEq("id", importRecord.UserID).
+		workspaces, err := db.Table("workspaces").
+			WhereEq("id", importRecord.WorkspaceID).
 			LockForUpdate().
 			Limit(1).
-			Get[models.User](ctx)
+			Get[models.Workspace](ctx)
 		if err != nil {
 			return counts, err
 		}
-		if len(users) == 0 {
-			return counts, fmt.Errorf("lead import %d has no owner", importRecord.ID)
+		if len(workspaces) == 0 {
+			return counts, fmt.Errorf("lead import %d has no workspace", importRecord.ID)
 		}
 
 		existing, err := db.Table("leads").
-			WhereEq("user_id", importRecord.UserID).
+			WhereEq("workspace_id", importRecord.WorkspaceID).
 			WhereIn("normalized_email", validEmails).
 			OrderBy("normalized_email").
 			OrderBy("id").
@@ -303,7 +317,7 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 			continue
 		}
 		if importRecord.DuplicateMode == models.LeadImportDuplicateAllow || row.normalizedEmail == "" {
-			insertRows = append(insertRows, leadInsertValues(importRecord.UserID, row, now))
+			insertRows = append(insertRows, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
 			counts.inserted++
 			continue
 		}
@@ -323,13 +337,13 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 				counts.skipped++
 				continue
 			}
-			insertRows[index] = leadInsertValues(importRecord.UserID, row, now)
+			insertRows[index] = leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now)
 			counts.updated++
 			continue
 		}
 
 		insertRowByEmail[row.normalizedEmail] = len(insertRows)
-		insertRows = append(insertRows, leadInsertValues(importRecord.UserID, row, now))
+		insertRows = append(insertRows, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
 		counts.inserted++
 	}
 
@@ -357,7 +371,6 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 	for _, id := range updateIDs {
 		values := leadUpdateValues(updates[id], importRecord.Mapping.V, now)
 		values["id"] = id
-		values["user_id"] = importRecord.UserID
 		updateRows = append(updateRows, values)
 	}
 	if len(updateRows) > 0 {
@@ -428,8 +441,9 @@ func exceedsLeadFieldLimit(value string) bool {
 	return utf8.RuneCountInString(value) > 255
 }
 
-func leadInsertValues(userID int64, row leadCSVRow, now time.Time) db.Values {
+func leadInsertValues(workspaceID int64, userID *int64, row leadCSVRow, now time.Time) db.Values {
 	return db.Values{
+		"workspace_id":     workspaceID,
 		"user_id":          userID,
 		"first_name":       row.firstName,
 		"last_name":        row.lastName,

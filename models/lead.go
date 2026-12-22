@@ -6,7 +6,8 @@ import (
 
 type Lead struct {
 	ID              int64     `json:"id"`
-	UserID          int64     `json:"user_id"`
+	WorkspaceID     int64     `json:"workspace_id"`
+	UserID          *int64    `json:"user_id"`
 	FirstName       string    `json:"first_name"`
 	LastName        string    `json:"last_name"`
 	Email           *string   `json:"email"`
@@ -17,5 +18,6 @@ type Lead struct {
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User      *User      `json:"user,omitzero" model:"belongs_to"`
+	Workspace *Workspace `json:"workspace,omitzero" model:"belongs_to"`
 }

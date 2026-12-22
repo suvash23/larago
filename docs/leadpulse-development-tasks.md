@@ -13,7 +13,7 @@ This list turns the product plan into implementation work. Complete tasks in dep
 - For work that has started but is incomplete, add `**Status:** In progress` under its heading.
 - For blocked work, add `**Status:** Blocked — <reason>` and keep its checkbox unchecked.
 - Record important validation results or follow-up work under the affected task.
-- **Next task:** LP-03 — Add workspace tenancy.
+- **Next task:** LP-04 — Implement workspace membership and permissions.
 
 ## Home page scope
 
@@ -93,14 +93,19 @@ Do not replace the authenticated dashboard with marketing content or expose priv
 ### LP-03 — Add workspace tenancy
 
 **Depends on:** LP-00
+**Status:** Complete
 
-- [ ] Add workspace and membership models, migrations, factories, and authorization abilities.
-- [ ] Decide how existing user-owned leads and imports are backfilled into an initial workspace.
-- [ ] Add tenant-scoped uniqueness and indexes where required.
-- [ ] Ensure every workspace-owned query and background job carries the workspace identity.
-- [ ] Define workspace lifecycle, deletion, and data-retention behavior.
+- [x] Add workspace and membership models, migrations, factories, and authorization abilities.
+- [x] Decide how existing user-owned leads and imports are backfilled into an initial workspace.
+- [x] Add tenant-scoped uniqueness and indexes where required.
+- [x] Ensure every workspace-owned query and background job carries the workspace identity.
+- [x] Define workspace lifecycle, deletion, and data-retention behavior.
 
 **Done when:** Existing data is migrated safely and feature tests prove cross-workspace reads and writes are denied.
+
+**Validation:** Focused workspace/auth/import feature tests, action tests, `go vet ./...`, and `git diff --check` pass. The 100,000-row import regression passes in 327.6 seconds. Migration tests use isolated databases; the migration has not been applied to the local development database.
+
+**Follow-up for LP-04:** Import routes fail closed for users with multiple workspace memberships until active workspace selection is implemented.
 
 ### LP-04 — Implement workspace membership and permissions
 

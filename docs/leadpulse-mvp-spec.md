@@ -20,6 +20,8 @@ The MVP must answer:
 - Initial audience: small B2B teams. Launch jurisdiction remains undecided and blocks production campaign sending until the Product Owner selects a market and compliance requirements are reviewed.
 - Public marketing page: `/`. Authenticated application: `/app`.
 - Initial workspace roles: Owner and Member. Defer Sales-specific permissions.
+- Workspace backfill: create one initial Owner workspace for each existing user and move that user's leads and imports into it. Preserve creator attribution; clear it if a non-owner creator is deleted.
+- Workspace lifecycle: do not expose workspace deletion in the MVP. The owner account cannot be deleted while it owns a workspace. Define retention and private-import-file cleanup before enabling workspace deletion.
 - Custom fields: text, number, date, and boolean. Start with basic saved-segment filters.
 - Scoring: use the suggested weights as configurable defaults; opens are low-confidence and never qualify a lead by themselves.
 - Import target: 500,000 rows / approximately 100 MiB within 30 minutes after production-like benchmarking. Treat this as a target, not a guarantee.
@@ -65,10 +67,11 @@ Every business-owned record and background job must be scoped to a workspace. A 
 ### 4.1 Workspace and account foundation
 
 - A new account has an explicit workspace boundary, even if it initially has one member.
+- Each pre-existing user receives one initial Owner workspace; their existing leads and imports are assigned to it.
 - Membership and role checks are enforced server-side.
 - Workspace-level data, sender settings, suppression state, and usage counters are isolated.
 - Record creation and background jobs preserve the workspace ID.
-- Deleting or disabling a workspace follows a documented retention/deletion policy.
+- Workspace deletion is unavailable until retention requirements and private import-file cleanup are defined. Deleting a non-owner member preserves workspace records and clears their creator attribution; deleting the owner account is restricted until ownership can be transferred or the workspace is removed safely.
 
 ### 4.2 Lead management
 
@@ -77,6 +80,7 @@ Every business-owned record and background job must be scoped to a workspace. A 
 - Custom fields are defined at workspace scope and have explicit text, number, date, or boolean types.
 - Normalize email for comparison while retaining the user's original display value.
 - Default duplicate matching is case-insensitive normalized email within the workspace.
+- Keep the normalized-email index non-unique because the importer supports an explicit duplicate-allow mode.
 - Leads without an email may be stored, but are not automatically deduplicated by email.
 - Duplicate handling supports skip, update, or allow, with clear per-import results.
 - A lead's campaign eligibility is separate from its lifecycle stage.

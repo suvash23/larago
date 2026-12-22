@@ -31,6 +31,7 @@ The first audience is small businesses and lean marketing or sales teams that ha
 - Start with small B2B teams. The launch jurisdiction is undecided; campaign sending remains blocked until the Product Owner selects a jurisdiction and obtains the required compliance review.
 - Use `/` for the public marketing homepage and `/app` for the authenticated application.
 - Start with Owner and Member workspace roles. Defer a Sales-specific role until its permission needs are validated.
+- Give each existing account its own initial Owner workspace and migrate its leads/imports there. Preserve the workspace data if a non-owner creator is removed; don't enable workspace deletion until retention and private-file cleanup are specified.
 - Support text, number, date, and boolean custom fields with basic segments.
 - Use the proposed scoring weights as configurable defaults. Opens are low-confidence and cannot qualify a lead on their own.
 - Target 500,000 rows / approximately 100 MiB in 30 minutes, subject to a production-like benchmark; this is a target, not a current guarantee.

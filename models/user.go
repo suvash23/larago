@@ -17,6 +17,8 @@ type User struct {
 	APITokenHash    *string    `json:"-"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+
+	WorkspaceMemberships []WorkspaceMember `json:"workspace_memberships,omitzero" model:"has_many"`
 }
 
 func CurrentUser(ctx context.Context) *User {
