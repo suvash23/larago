@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -9,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	authHandler "app/handlers/auth"
+	"app/handlers/leadimports"
 	"app/handlers/tasks"
 )
 
@@ -25,6 +27,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 		r.Patch("/tasks/{id}", tasks.Update)
 		r.Patch("/tasks/{id}/toggle", tasks.Toggle)
 		r.Delete("/tasks/{id}", tasks.Destroy)
+
+		r.Get("/lead-imports", leadimports.Index)
+		r.Get("/lead-imports/create", leadimports.Create)
+		r.Post("/lead-imports", leadimports.Store).
+			Limits(web.Limits{Uploads: leadimports.MaxUploadRequestSize}).
+			Timeout(15 * time.Minute)
+		r.Get("/lead-imports/{id}/mapping", leadimports.Edit)
+		r.Post("/lead-imports/{id}/start", leadimports.Start)
+		r.Post("/lead-imports/{id}/cancel", leadimports.Cancel)
+		r.Get("/lead-imports/{id}/errors.csv", leadimports.Errors)
+		r.Get("/lead-imports/{id}", leadimports.Show)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

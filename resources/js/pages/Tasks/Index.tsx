@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { router, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 
 type Priority = 'low' | 'medium' | 'high';
 
@@ -225,6 +225,12 @@ export default function Index({
                             <p className="text-xs text-zinc-500">Stay on top of your day</p>
                         </div>
                     </div>
+                    <Link
+                        href="/lead-imports"
+                        className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
+                    >
+                        Lead imports
+                    </Link>
                     {user && (
                         <div className="flex items-center gap-3">
                             <div className="hidden text-right sm:block">

@@ -12,4 +12,5 @@ var All = []db.Migration{
 	{Name: "0001_01_01_000006_add_api_token_hash_to_users_table", Run: addAPITokenHashToUsersTable},
 	{Name: "2026_12_21_191514_create_task_activities_table", Run: createTaskActivitiesTable},
 	{Name: "2026_12_22_172744_create_task_reminders_table", Run: createTaskRemindersTable},
+	{Name: "2026_12_24_000001_create_lead_import_tables", Run: createLeadImportTables},
 }
