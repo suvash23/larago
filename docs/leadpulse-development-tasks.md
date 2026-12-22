@@ -1,0 +1,286 @@
+# LeadPulse Development Task List
+
+**Status:** Draft execution order
+**Product plan:** [LeadPulse Product Plan](./leadpulse-product-plan.md)
+**MVP requirements:** [LeadPulse MVP Specification](./leadpulse-mvp-spec.md)
+
+This list turns the product plan into implementation work. Complete tasks in dependency order, keep scope aligned with the MVP, and update this document when a decision changes.
+
+## Progress tracking
+
+- This document is the source of truth for development progress.
+- Leave a task as `[ ]` until all of its done criteria pass; then change it to `[x]`.
+- For work that has started but is incomplete, add `**Status:** In progress` under its heading.
+- For blocked work, add `**Status:** Blocked — <reason>` and keep its checkbox unchecked.
+- Record important validation results or follow-up work under the affected task.
+- **Next task:** LP-00 — Resolve MVP decisions.
+
+## Home page scope
+
+“Home page” can mean two different product surfaces:
+
+- The current `/` route is behind authentication and renders the task dashboard in [`routes/web.go`](../routes/web.go) and [`Tasks/Index.tsx`](../resources/js/pages/Tasks/Index.tsx).
+- [`Welcome.tsx`](../resources/js/pages/Welcome.tsx) is a starter page, but it is not wired to the current root route.
+
+Treat these as separate work items:
+
+1. A **public marketing homepage** that explains LeadPulse and guides visitors to sign up or log in.
+2. An **authenticated product dashboard** that answers “who is interested, why, and what should happen next?”
+
+Before implementation, decide the guest/authenticated route behavior. Do not replace the authenticated dashboard with marketing content or expose private workspace data on the public page.
+
+## Working rules
+
+- Each task has a completion gate. Do not mark a task done until its acceptance checks pass.
+- Keep unfinished items as `[ ]`; change them to `[x]` only after the task's done criteria pass.
+- Build workspace boundaries before adding more workspace-owned product data.
+- For any page or endpoint, include authorization, validation, empty/error states, and focused tests.
+- Keep queues durable and bounded. Start with the configured database queue; add Redis only if measurements show queue contention or throughput needs it.
+- Never treat opens as reliable proof of buying intent. Make consent and suppression affect recipient eligibility at send time.
+- Do not advertise functionality on the public homepage as available until it exists; mark roadmap items as planned or omit them.
+
+## Phase 0 — Product and architecture decisions
+
+### LP-00 — Resolve MVP decisions
+
+**Depends on:** None
+
+- [ ] Confirm the first customer segment and launch jurisdictions.
+- [ ] Decide whether the public marketing page uses `/` and where the authenticated dashboard lives.
+- [ ] Select the initial email delivery provider and confirm support for delivery, click, bounce, complaint, unsubscribe, and reply events.
+- [ ] Confirm the initial workspace roles and what sales users can access.
+- [ ] Choose the first custom-field types and segment filters.
+- [ ] Confirm initial scoring defaults, event repetition rules, score cap/window, and hot/warm/cold thresholds.
+- [ ] Set a testable import completion-time target for 500,000 rows on production-like infrastructure.
+- [ ] Record launch sending limits, suppression behavior, data retention expectations, and billing decisions or explicitly defer them.
+- [ ] Get qualified legal review for launch-market consent, unsubscribe, and retention requirements.
+
+**Done when:** Decisions and deferrals are recorded in the product specification, with an owner for any unresolved launch blocker.
+
+## Phase 1 — Brand surface and multi-tenant foundation
+
+### LP-01 — Establish public and authenticated route behavior
+
+**Depends on:** LP-00
+
+- [ ] Define guest behavior for `/`, `/login`, and `/register`.
+- [ ] Define the post-login destination and route for the authenticated dashboard.
+- [ ] Preserve the existing task dashboard only if it remains useful during transition; otherwise plan its removal or replacement explicitly.
+- [ ] Ensure public pages never receive workspace-private props.
+
+**Done when:** Route behavior is documented and covered for guest, authenticated, and unauthenticated visitors.
+
+### LP-02 — Build the public LeadPulse homepage
+
+**Depends on:** LP-01
+
+- [ ] Replace or retire the starter Welcome page with LeadPulse branding and the approved product positioning: “Find interest. Identify opportunities. Convert leads.”
+- [ ] Explain the Collect → Engage → Qualify workflow and the “who is interested, why, what next?” value proposition.
+- [ ] Present only capabilities that are implemented; distinguish planned features from available ones.
+- [ ] Include trust-focused messaging about consent, suppression, unsubscribe handling, and the limitations of open tracking.
+- [ ] Add clear sign-up and login calls to action, responsive navigation, page title/description, and accessible keyboard/focus behavior.
+- [ ] Review mobile, tablet, and desktop layouts in the browser.
+
+**Done when:** The public page represents the approved product without unsupported claims; all links and responsive/accessibility checks pass.
+
+### LP-03 — Add workspace tenancy
+
+**Depends on:** LP-00
+
+- [ ] Add workspace and membership models, migrations, factories, and authorization abilities.
+- [ ] Decide how existing user-owned leads and imports are backfilled into an initial workspace.
+- [ ] Add tenant-scoped uniqueness and indexes where required.
+- [ ] Ensure every workspace-owned query and background job carries the workspace identity.
+- [ ] Define workspace lifecycle, deletion, and data-retention behavior.
+
+**Done when:** Existing data is migrated safely and feature tests prove cross-workspace reads and writes are denied.
+
+### LP-04 — Implement workspace membership and permissions
+
+**Depends on:** LP-03
+
+- [ ] Implement workspace creation/selection and membership management for the agreed initial roles.
+- [ ] Enforce permissions server-side for lead, list, campaign, sender, and workspace actions.
+- [ ] Add tests for owner/member/sales-user permissions and cross-tenant access.
+- [ ] Keep invitation flows out of scope unless confirmed in LP-00.
+
+**Done when:** Role behavior is documented, tested, and applied consistently to handlers and jobs.
+
+## Phase 2 — Lead collection and organization
+
+### LP-05 — Define the workspace-scoped lead and compliance model
+
+**Depends on:** LP-03
+
+- [ ] Model standard lead attributes, source, lifecycle stage, score, and campaign eligibility separately.
+- [ ] Define workspace custom-field schemas and supported value types.
+- [ ] Store consent/source evidence and suppression state without conflating them with lifecycle stage.
+- [ ] Normalize email for workspace-scoped duplicate matching while preserving display value.
+- [ ] Add indexes and constraints for common tenant-scoped lookups.
+
+**Done when:** Schema and domain rules are reviewed; model and migration tests cover duplicate, null-email, consent, and suppression cases.
+
+### LP-06 — Build manual lead management
+
+**Depends on:** LP-04, LP-05
+
+- [ ] Add lead list, detail, create, edit, archive, and search pages/actions.
+- [ ] Add typed validation and authorization for each action.
+- [ ] Display source, custom fields, lifecycle stage, score explanation, and eligibility state as they become available.
+- [ ] Provide empty, loading, validation-error, and not-found states.
+
+**Done when:** Feature tests cover happy paths, invalid input, and cross-workspace denial; frontend typecheck and build pass.
+
+### LP-07 — Adapt and verify large CSV imports for workspaces
+
+**Depends on:** LP-04, LP-05
+
+- [ ] Scope imports, error rows, stored files, and jobs to a workspace.
+- [ ] Map standard and agreed custom fields; preserve row-level validation and duplicate policies.
+- [ ] Keep streaming, bounded chunks, checkpointing, cancellation, and idempotent retry behavior.
+- [ ] Ensure each chunk rechecks import state and commits lead changes with its checkpoint.
+- [ ] Keep files private and configure shared storage for separate web and worker hosts.
+- [ ] Add import limits and usage accounting without loading the complete file into memory.
+- [ ] Benchmark 500,000 rows / approximately 100 MiB against the agreed completion target; record database, storage, worker, and queue configuration.
+- [ ] Verify owner-visible progress, counts, elapsed time, failure details, and error download.
+
+**Done when:** Workspace isolation and recovery tests pass, and a production-like 500k benchmark meets the agreed target or results in a revised target/design.
+
+### LP-08 — Implement lists and basic segments
+
+**Depends on:** LP-05, LP-06
+
+- [ ] Add static lists and workspace-scoped membership operations.
+- [ ] Add a constrained segment filter model for approved lead and engagement fields.
+- [ ] Allow-list filter fields/operators and bind all values; never build raw SQL from user input.
+- [ ] Add audience previews with total, eligible, suppressed, and excluded counts.
+- [ ] Decide and document whether segment membership is calculated live or materialized.
+
+**Done when:** Tests cover tenant isolation, supported filters, audience counts, and suppression exclusion.
+
+## Phase 3 — Safe campaign delivery
+
+### LP-09 — Implement consent, suppression, and sender readiness
+
+**Depends on:** LP-00, LP-03, LP-05
+
+- [ ] Implement consent/source records and auditable suppression changes.
+- [ ] Add public unsubscribe handling with an unguessable, revocable token and no login requirement.
+- [ ] Ensure imports and updates cannot silently unsuppress a contact.
+- [ ] Add sender identity/domain verification state and setup guidance for SPF, DKIM, and DMARC.
+- [ ] Add workspace/provider sending limits and administrative visibility.
+
+**Done when:** A suppressed or ineligible lead cannot enter delivery, even after re-import; unsubscribe and webhook behaviors are tested.
+
+### LP-10 — Integrate the initial email provider
+
+**Depends on:** LP-00, LP-09
+
+- [ ] Implement provider configuration via application services, keeping credentials out of models, page props, and logs.
+- [ ] Add provider-specific sending and webhook adapters behind narrow domain interfaces only where provider differences require them.
+- [ ] Verify provider signature/authenticity for callbacks.
+- [ ] Add idempotency for provider events and explicit retry/failure handling.
+- [ ] Test provider failures using the framework's subsystem fakes or a local test endpoint.
+
+**Done when:** A test campaign can be delivered through the chosen provider and verified callbacks update delivery and suppression state exactly once.
+
+### LP-11 — Build templates and campaign composition
+
+**Depends on:** LP-08, LP-09, LP-10
+
+- [ ] Add reusable templates and campaign content editing.
+- [ ] Add recipient selection from lists/segments and show a recipient eligibility preview.
+- [ ] Support preview and test send before scheduling or delivery.
+- [ ] Validate sender, subject, content, audience, and unsubscribe footer requirements.
+- [ ] Persist an immutable or versioned campaign snapshot for each send.
+
+**Done when:** Users can compose and preview a compliant campaign without sending it to suppressed recipients.
+
+### LP-12 — Add scheduled, bounded campaign delivery
+
+**Depends on:** LP-11
+
+- [ ] Queue one idempotent delivery job per bounded batch/recipient set.
+- [ ] Recheck workspace status, consent, suppression, and provider limits immediately before sending.
+- [ ] Support immediate and scheduled sends, pause/cancel behavior, retries, and provider rate limits.
+- [ ] Record attempted, accepted, delivered, bounced, and failed states distinctly.
+- [ ] Keep campaign sends isolated from import workloads using queue names/concurrency settings.
+
+**Done when:** Retries do not intentionally duplicate sends, canceled campaigns stop at a safe boundary, and load tests demonstrate provider limits are respected.
+
+### LP-13 — Ingest engagement events and show activity history
+
+**Depends on:** LP-10, LP-12
+
+- [ ] Record delivery, click, unsubscribe, bounce, complaint, and open events where available.
+- [ ] Add click redirect tracking with abuse protection and safe destination validation.
+- [ ] Add reply ingestion only if the selected provider and LP-00 scope support it.
+- [ ] Display lead and campaign activity with event source and confidence.
+- [ ] Ensure webhook retries and duplicate callbacks do not duplicate events or effects.
+
+**Done when:** Event history is accurate, tenant-scoped, deduplicated, and distinguishes low-confidence opens from stronger intent.
+
+## Phase 4 — Qualification and product home
+
+### LP-14 — Implement explainable scoring and lifecycle transitions
+
+**Depends on:** LP-13
+
+- [ ] Implement the agreed scoring rules as explicit, testable domain logic.
+- [ ] Prevent duplicate events from double-counting and define repeated-event behavior.
+- [ ] Add score history/contributions sufficient to explain current qualification.
+- [ ] Calculate hot/warm/cold using approved thresholds and configured decay/window.
+- [ ] Move leads through New, Engaged, Qualified, Sales Ready, and Converted only through explicit user actions or auditable rules.
+- [ ] Keep bounce/unsubscribe suppression independent from the lifecycle stage.
+
+**Done when:** Focused tests cover each signal, duplicate events, score bounds/decay, stage transitions, and suppression precedence.
+
+### LP-15 — Replace the authenticated task home with a LeadPulse dashboard
+
+**Depends on:** LP-06, LP-12, LP-13, LP-14
+
+- [ ] Replace or repurpose the current authenticated task dashboard as the signed-in LeadPulse home.
+- [ ] Show workspace-scoped hot/warm/qualified counts with clear definitions.
+- [ ] Surface high-intent leads with score explanations and an obvious next action.
+- [ ] Show recent campaign activity, import status, and actionable setup warnings.
+- [ ] Add first-use empty states that guide users to import leads, configure a sender, or create a campaign.
+- [ ] Keep counts efficient and deterministic; avoid loading full lead histories or issuing per-row queries.
+- [ ] Preserve clear navigation to Leads, Lists, Campaigns, and Settings.
+
+**Done when:** Dashboard data is tenant-scoped, fast on realistic datasets, tested for empty and populated workspaces, and visually reviewed at common viewport sizes.
+
+## Phase 5 — Release readiness and iteration
+
+### LP-16 — Add usage quotas and subscription-ready boundaries
+
+**Depends on:** LP-03, LP-07, LP-12
+
+- [ ] Track workspace limits for contacts, imports, and campaign sends.
+- [ ] Enforce quotas before expensive or irreversible work starts, with clear user-facing errors.
+- [ ] Keep plan/limit configuration independent of provider-specific billing.
+- [ ] Defer checkout and subscription lifecycle integration until the provider and tiers are selected.
+
+**Done when:** Quotas are tenant-scoped, race-aware, visible to users, and covered by tests.
+
+### LP-17 — Security, performance, and operations review
+
+**Depends on:** LP-07, LP-09, LP-12, LP-13, LP-15
+
+- [ ] Verify tenant isolation, upload validation, storage privacy, token handling, webhook verification, and log redaction.
+- [ ] Run realistic import and campaign tests with production-like PostgreSQL, storage, and worker settings.
+- [ ] Define backup/restore, retention, workspace deletion, queue recovery, and incident procedures.
+- [ ] Add operational metrics for queue age, import progress/duration, delivery outcomes, provider errors, and suppression.
+- [ ] Review accessible navigation, keyboard interaction, focus states, and responsive layouts.
+
+**Done when:** No release-blocking tenant/security issues remain, benchmarks and recovery procedures are documented, and deployment configuration is repeatable.
+
+### LP-18 — Pilot and revise
+
+**Depends on:** LP-17
+
+- [ ] Pilot with a small set of target users and consent-compliant data.
+- [ ] Measure activation, import outcomes, campaign deliverability, meaningful engagement, and follow-up behavior.
+- [ ] Record confusing terminology, weak scoring signals, and workflow friction.
+- [ ] Adjust the product plan and this task list from observed evidence before starting advanced automation or AI work.
+
+**Done when:** Pilot findings and a prioritized follow-up list are reviewed; no success threshold is assumed before baseline data exists.
