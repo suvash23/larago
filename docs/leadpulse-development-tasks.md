@@ -129,13 +129,17 @@ Do not replace the authenticated dashboard with marketing content or expose priv
 
 **Depends on:** LP-03
 
-- [ ] Model standard lead attributes, source, lifecycle stage, score, and campaign eligibility separately.
-- [ ] Define workspace custom-field schemas and supported value types.
-- [ ] Store consent/source evidence and suppression state without conflating them with lifecycle stage.
-- [ ] Normalize email for workspace-scoped duplicate matching while preserving display value.
-- [ ] Add indexes and constraints for common tenant-scoped lookups.
+**Status:** Complete
+
+- [x] Model standard lead attributes, source, lifecycle stage, score, and campaign eligibility separately.
+- [x] Define workspace custom-field schemas and supported value types.
+- [x] Store consent/source evidence and suppression state without conflating them with lifecycle stage.
+- [x] Normalize email for workspace-scoped duplicate matching while preserving display value.
+- [x] Add indexes and constraints for common tenant-scoped lookups.
 
 **Done when:** Schema and domain rules are reviewed; model and migration tests cover duplicate, null-email, consent, and suppression cases.
+
+**Validation:** Focused LP-05 model/migration and import-duplicate feature tests, `go vet ./...`, and `git diff --check` pass. Tests ran against isolated databases; the local development database has not been migrated.
 
 ### LP-06 — Build manual lead management
 

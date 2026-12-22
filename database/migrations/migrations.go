@@ -14,4 +14,9 @@ var All = []db.Migration{
 	{Name: "2026_12_22_172744_create_task_reminders_table", Run: createTaskRemindersTable},
 	{Name: "2026_12_24_000001_create_lead_import_tables", Run: createLeadImportTables},
 	{Name: "2026_12_24_000002_create_workspaces_and_members_tables", Run: createWorkspacesAndMembersTables},
+	{Name: "2026_12_24_000003_add_lead_intelligence_fields", Run: addLeadIntelligenceFields},
+	{Name: "2026_12_24_000004_create_custom_field_definitions_table", Run: createCustomFieldDefinitionsTable},
+	{Name: "2026_12_24_000005_create_lead_custom_values_table", Run: createLeadCustomValuesTable},
+	{Name: "2026_12_24_000006_create_lead_consent_events_table", Run: createLeadConsentEventsTable},
+	{Name: "2026_12_24_000007_create_lead_suppression_events_table", Run: createLeadSuppressionEventsTable},
 }

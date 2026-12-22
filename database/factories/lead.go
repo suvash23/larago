@@ -9,9 +9,10 @@ import (
 
 var Lead = factory.New(func(fake *factory.Faker) models.Lead {
 	return models.Lead{
-		FirstName: fake.Name(),
-		LastName:  fake.Name(),
-		Email:     new(fake.Unique().Email()),
+		FirstName:      fake.Name(),
+		LastName:       fake.Name(),
+		Email:          new(fake.Unique().Email()),
+		LifecycleStage: models.LeadLifecycleStageNew,
 	}
 }).For("workspace", Workspace)
 

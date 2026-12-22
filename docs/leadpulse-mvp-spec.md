@@ -85,7 +85,10 @@ Every business-owned record and background job must be scoped to a workspace. A 
 - Keep the normalized-email index non-unique because the importer supports an explicit duplicate-allow mode.
 - Leads without an email may be stored, but are not automatically deduplicated by email.
 - Duplicate handling supports skip, update, or allow, with clear per-import results.
-- A lead's campaign eligibility is separate from its lifecycle stage.
+- Lifecycle stages are New, Engaged, Qualified, Sales Ready, Converted, and Disqualified. Consent or suppression events do not change a lead's lifecycle stage automatically.
+- Engagement score is an integer from 0 to 100 and is independent of lifecycle stage.
+- Campaign eligibility is a separate, workspace-controlled gate that defaults to false. It never substitutes for recorded, current consent or the absence of an active suppression; delivery must check all of these conditions.
+- Custom-field definitions are workspace-scoped and limited initially to text, number, date, and boolean values. Values are stored separately from lead attributes.
 
 ### 4.3 CSV import
 
@@ -120,6 +123,8 @@ Every business-owned record and background job must be scoped to a workspace. A 
 ### 4.6 Consent and suppression
 
 - Record how and when a contact was obtained, the source, consent/status metadata, and any relevant evidence available to the user.
+- Store consent grants/withdrawals and suppression/release changes as append-only, timestamped events, with source and optional evidence.
+- Resolve current consent from the latest event for the lead and channel; resolve each suppression reason independently from its latest event, ordered by occurrence time and then event ID.
 - Provide an unsubscribe mechanism that is easy to find and works without requiring login.
 - Maintain suppression for unsubscribes, hard bounces, complaints, and other prohibited recipients.
 - Apply suppression to every campaign and import/update path; an import must not silently re-enable a suppressed address.
@@ -161,7 +166,7 @@ This is a domain outline, not a final schema:
 - `leads`, `custom_field_definitions`, `lead_custom_values`
 - `lead_lists`, `lead_list_memberships`, `segments`
 - `campaigns`, `email_templates`, `campaign_recipients`, `deliveries`
-- `engagement_events`, `suppression_entries`, `consent_records`
+- `engagement_events`, `lead_suppression_events`, `lead_consent_events`
 - `sender_domains`, `provider_accounts`, `usage_counters`
 - `automation_rules` (later phase), `audit_events`
 
@@ -198,7 +203,7 @@ All workspace-owned records need a workspace key and tenant-scoped indexes/const
 3. What consent evidence, retention period, export, and deletion guarantees are required for the selected jurisdiction?
 4. Which exact segment filters/operators ship first, and are segments live or materialized?
 5. What provider-specific sending limits and usage-limit behavior should be enforced?
-6. What score cap, event repetition rules, decay window, and hot/warm/cold thresholds should ship as configurable defaults?
+6. What event repetition rules, decay window, and hot/warm/cold thresholds should ship as configurable defaults? The score scale is 0–100.
 7. Which additional roles, if any, are needed after Owner and Member?
 8. Which billing provider and subscription tiers should be adopted after usage is validated?
 

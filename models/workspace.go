@@ -26,10 +26,11 @@ type Workspace struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
-	Owner       *User             `json:"owner,omitzero" model:"belongs_to,foreign_key=owner_user_id"`
-	Members     []WorkspaceMember `json:"members,omitzero" model:"has_many"`
-	Leads       []Lead            `json:"leads,omitzero" model:"has_many"`
-	LeadImports []LeadImport      `json:"lead_imports,omitzero" model:"has_many"`
+	Owner                  *User                   `json:"owner,omitzero" model:"belongs_to,foreign_key=owner_user_id"`
+	Members                []WorkspaceMember       `json:"members,omitzero" model:"has_many"`
+	Leads                  []Lead                  `json:"leads,omitzero" model:"has_many"`
+	LeadImports            []LeadImport            `json:"lead_imports,omitzero" model:"has_many"`
+	CustomFieldDefinitions []CustomFieldDefinition `json:"custom_field_definitions,omitzero" model:"has_many"`
 }
 
 type WorkspaceMember struct {
