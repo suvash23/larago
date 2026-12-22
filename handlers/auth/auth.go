@@ -63,6 +63,8 @@ func Login(r *web.Request) *web.Response {
 		})
 	}
 
+	r.Session().Forget(models.ActiveWorkspaceKey)
+
 	return web.Redirect("/app")
 }
 
@@ -82,6 +84,7 @@ func Register(r *web.Request) *web.Response {
 	}
 
 	var user models.User
+	var initialWorkspaceID int64
 	err = db.Transaction(r, func(tx context.Context) error {
 		now := date.Now(tx)
 		created, err := db.Table("users").InsertReturning[models.User](tx, db.Values{
@@ -96,7 +99,10 @@ func Register(r *web.Request) *web.Response {
 		}
 		user = created
 
-		_, err = actions.CreateWorkspace(tx, user.ID, models.DefaultWorkspaceName)
+		workspace, err := actions.CreateWorkspace(tx, user.ID, models.DefaultWorkspaceName)
+		if err == nil {
+			initialWorkspaceID = workspace.ID
+		}
 		return err
 	})
 	if err != nil {
@@ -107,6 +113,7 @@ func Register(r *web.Request) *web.Response {
 	if err := auth.Login(r, &user, false); err != nil {
 		return web.Abort(http.StatusInternalServerError)
 	}
+	r.Session().Put(models.ActiveWorkspaceKey, initialWorkspaceID)
 
 	return web.Redirect("/app")
 }

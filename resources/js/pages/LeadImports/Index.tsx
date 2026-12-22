@@ -46,12 +46,20 @@ export default function Index({ imports }: Props) {
                         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Lead imports</h1>
                         <p className="mt-1 text-sm text-zinc-500">Upload, map, and review large CSV imports.</p>
                     </div>
-                    <Link
-                        href="/lead-imports/create"
-                        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-zinc-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800"
-                    >
-                        New import
-                    </Link>
+                    <div className="flex flex-wrap gap-2">
+                        <Link
+                            href="/workspaces"
+                            className="inline-flex min-h-11 items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                        >
+                            Workspaces
+                        </Link>
+                        <Link
+                            href="/lead-imports/create"
+                            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-zinc-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800"
+                        >
+                            New import
+                        </Link>
+                    </div>
                 </header>
 
                 <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">

@@ -20,6 +20,8 @@ The MVP must answer:
 - Initial audience: small B2B teams. Launch jurisdiction remains undecided and blocks production campaign sending until the Product Owner selects a market and compliance requirements are reviewed.
 - Public marketing page: `/`. Authenticated application: `/app`.
 - Initial workspace roles: Owner and Member. Defer Sales-specific permissions.
+- Active workspace selection is browser-session scoped; single-workspace accounts select automatically, and multi-workspace users choose explicitly.
+- Owners can manage workspace membership; Owners and Members can access workspace data, including lead imports. Adding an existing account takes effect immediately and does not send an invitation.
 - Workspace backfill: create one initial Owner workspace for each existing user and move that user's leads and imports into it. Preserve creator attribution; clear it if a non-owner creator is deleted.
 - Workspace lifecycle: do not expose workspace deletion in the MVP. The owner account cannot be deleted while it owns a workspace. Define retention and private-import-file cleanup before enabling workspace deletion.
 - Custom fields: text, number, date, and boolean. Start with basic saved-segment filters.

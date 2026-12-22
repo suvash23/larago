@@ -70,6 +70,36 @@ func AddWorkspaceMember(ctx context.Context, workspaceID, userID int64, role str
 	return nil
 }
 
+func RemoveWorkspaceMember(ctx context.Context, workspaceID, userID int64) (bool, error) {
+	if workspaceID <= 0 || userID <= 0 {
+		return false, fmt.Errorf("workspace and user IDs must be positive")
+	}
+
+	workspaces, err := db.Table("workspaces").
+		WhereEq("id", workspaceID).
+		Limit(1).
+		Get[models.Workspace](ctx)
+	if err != nil {
+		return false, fmt.Errorf("find workspace %d: %w", workspaceID, err)
+	}
+	if len(workspaces) == 0 {
+		return false, fmt.Errorf("workspace %d does not exist", workspaceID)
+	}
+	if workspaces[0].OwnerUserID == userID {
+		return false, fmt.Errorf("cannot remove workspace owner %d", userID)
+	}
+
+	deleted, err := db.Table("workspace_members").
+		WhereEq("workspace_id", workspaceID).
+		WhereEq("user_id", userID).
+		Delete(ctx)
+	if err != nil {
+		return false, fmt.Errorf("remove user %d from workspace %d: %w", userID, workspaceID, err)
+	}
+
+	return deleted > 0, nil
+}
+
 func createWorkspace(ctx context.Context, ownerID int64, name string) (models.Workspace, error) {
 	now := date.Now(ctx)
 	workspace := models.Workspace{

@@ -13,6 +13,9 @@ import (
 	"app/handlers/leadimports"
 	"app/handlers/tasks"
 	"app/handlers/welcome"
+	"app/handlers/workspacemembers"
+	"app/handlers/workspaces"
+	"app/handlers/workspaceselections"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -29,6 +32,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		r.Patch("/tasks/{id}", tasks.Update)
 		r.Patch("/tasks/{id}/toggle", tasks.Toggle)
 		r.Delete("/tasks/{id}", tasks.Destroy)
+
+		r.Get("/workspaces", workspaces.Index)
+		r.Post("/workspaces", workspaces.Store)
+		r.Post("/workspaces/{id}/selection", workspaceselections.Store)
+		r.Get("/workspaces/{id}/members", workspacemembers.Index)
+		r.Post("/workspaces/{id}/members", workspacemembers.Store)
+		r.Delete("/workspaces/{id}/members/{userID}", workspacemembers.Destroy)
 
 		r.Get("/lead-imports", leadimports.Index)
 		r.Get("/lead-imports/create", leadimports.Create)

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -13,7 +14,10 @@ const (
 	DefaultWorkspaceName = "My Workspace"
 	WorkspaceRoleOwner   = "owner"
 	WorkspaceRoleMember  = "member"
+	ActiveWorkspaceKey   = "active_workspace_id"
 )
+
+var ErrWorkspaceSelectionRequired = errors.New("an active workspace must be selected")
 
 type Workspace struct {
 	ID          int64     `json:"id"`
@@ -41,6 +45,31 @@ type WorkspaceMember struct {
 }
 
 func WorkspaceIDForUser(ctx context.Context, userID int64) (int64, error) {
+	return WorkspaceIDForUserSelection(ctx, userID, 0)
+}
+
+func WorkspaceIDForUserSelection(ctx context.Context, userID, selectedWorkspaceID int64) (int64, error) {
+	if userID <= 0 {
+		return 0, fmt.Errorf("user ID must be positive")
+	}
+	if selectedWorkspaceID < 0 {
+		selectedWorkspaceID = 0
+	}
+
+	if selectedWorkspaceID > 0 {
+		memberships, err := db.Table("workspace_members").
+			WhereEq("user_id", userID).
+			WhereEq("workspace_id", selectedWorkspaceID).
+			Limit(1).
+			Get[WorkspaceMember](ctx)
+		if err != nil {
+			return 0, fmt.Errorf("find workspace %d for user %d: %w", selectedWorkspaceID, userID, err)
+		}
+		if len(memberships) == 1 {
+			return selectedWorkspaceID, nil
+		}
+	}
+
 	memberships, err := db.Table("workspace_members").
 		WhereEq("user_id", userID).
 		OrderBy("workspace_id").
@@ -50,10 +79,10 @@ func WorkspaceIDForUser(ctx context.Context, userID int64) (int64, error) {
 		return 0, fmt.Errorf("find workspaces for user %d: %w", userID, err)
 	}
 	if len(memberships) == 0 {
-		return 0, fmt.Errorf("user %d has no workspace membership", userID)
+		return 0, fmt.Errorf("%w: user %d has no workspace membership", ErrWorkspaceSelectionRequired, userID)
 	}
 	if len(memberships) > 1 {
-		return 0, fmt.Errorf("user %d has multiple workspaces and needs an active selection", userID)
+		return 0, fmt.Errorf("%w: user %d has multiple workspaces", ErrWorkspaceSelectionRequired, userID)
 	}
 
 	return memberships[0].WorkspaceID, nil

@@ -13,7 +13,7 @@ This list turns the product plan into implementation work. Complete tasks in dep
 - For work that has started but is incomplete, add `**Status:** In progress` under its heading.
 - For blocked work, add `**Status:** Blocked — <reason>` and keep its checkbox unchecked.
 - Record important validation results or follow-up work under the affected task.
-- **Next task:** LP-04 — Implement workspace membership and permissions.
+- **Next task:** LP-05 — Define the workspace-scoped lead and compliance model.
 
 ## Home page scope
 
@@ -105,18 +105,23 @@ Do not replace the authenticated dashboard with marketing content or expose priv
 
 **Validation:** Focused workspace/auth/import feature tests, action tests, `go vet ./...`, and `git diff --check` pass. The 100,000-row import regression passes in 327.6 seconds. Migration tests use isolated databases; the migration has not been applied to the local development database.
 
-**Follow-up for LP-04:** Import routes fail closed for users with multiple workspace memberships until active workspace selection is implemented.
+**Follow-up resolved in LP-04:** Active workspace selection is session-scoped, and workspace-owned import routes redirect users to choose when multiple memberships exist.
 
 ### LP-04 — Implement workspace membership and permissions
 
 **Depends on:** LP-03
+**Status:** Complete
 
-- [ ] Implement workspace creation/selection and membership management for the agreed initial roles.
-- [ ] Enforce permissions server-side for lead, list, campaign, sender, and workspace actions.
-- [ ] Add tests for owner/member/sales-user permissions and cross-tenant access.
-- [ ] Keep invitation flows out of scope unless confirmed in LP-00.
+- [x] Implement workspace creation/selection and membership management for the agreed initial roles.
+- [x] Enforce permissions server-side for workspace and import actions; require workspace scoping and policy checks as lead, list, campaign, and sender resources are added.
+- [x] Add tests for Owner/Member permissions and cross-tenant access; keep the Sales-specific role deferred per LP-00.
+- [x] Keep invitation flows out of scope unless confirmed in LP-00.
 
-**Done when:** Role behavior is documented, tested, and applied consistently to handlers and jobs.
+**Done when:** Role behavior is documented and tested, handlers enforce membership/owner-only actions, and jobs preserve and verify workspace identity.
+
+**Decision:** Active workspace selection is stored per browser session. Users with one membership get it automatically; users with multiple memberships must choose. Membership management adds existing accounts only; invitations remain out of scope.
+
+**Validation:** Focused workspace/auth/import feature tests, action tests, `go vet ./...`, TypeScript typecheck, targeted frontend checks, and production frontend build pass. The full `npm run check` also reports pre-existing formatting issues in `Auth/Login.tsx` and `Auth/Register.tsx`.
 
 ## Phase 2 — Lead collection and organization
 

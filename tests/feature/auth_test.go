@@ -22,11 +22,12 @@ func TestPublicHomepageAndProtectedAppRoutes(t *testing.T) {
 func TestUserCanRegisterAndLogout(t *testing.T) {
 	client := tests.New(t)
 
-	client.Post("/register", url.Values{
+	registration := client.Post("/register", url.Values{
 		"name":     {"Alice"},
 		"email":    {"alice@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/app")
+	})
+	registration.AssertRedirect("/app")
 
 	exists, err := db.Table("users").WhereEq("email", "alice@example.com").Exists(client.Context())
 	if err != nil || !exists {
@@ -45,10 +46,11 @@ func TestUserCanRegisterAndLogout(t *testing.T) {
 	if err != nil || workspace.OwnerUserID != user.ID {
 		t.Fatalf("expected registered user to own their initial workspace: workspace=%+v err=%v", workspace, err)
 	}
+	registration.AssertSessionHas(models.ActiveWorkspaceKey, workspaceID)
 
 	client.Get("/app").AssertOK().AssertInertia("Tasks/Index")
 
-	client.Post("/logout", nil).AssertRedirect("/login")
+	client.Post("/logout", nil).AssertRedirect("/login").AssertSessionMissing(models.ActiveWorkspaceKey)
 	client.Get("/app").AssertRedirect("/login")
 	client.Get("/").AssertOK().AssertInertia("Welcome")
 }

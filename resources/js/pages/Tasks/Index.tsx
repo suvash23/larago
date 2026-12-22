@@ -225,12 +225,20 @@ export default function Index({
                             <p className="text-xs text-zinc-500">Stay on top of your day</p>
                         </div>
                     </div>
-                    <Link
-                        href="/lead-imports"
-                        className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
-                    >
-                        Lead imports
-                    </Link>
+                    <nav className="flex items-center gap-2">
+                        <Link
+                            href="/lead-imports"
+                            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
+                        >
+                            Lead imports
+                        </Link>
+                        <Link
+                            href="/workspaces"
+                            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
+                        >
+                            Workspaces
+                        </Link>
+                    </nav>
                     {user && (
                         <div className="flex items-center gap-3">
                             <div className="hidden text-right sm:block">

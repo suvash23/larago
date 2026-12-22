@@ -1,6 +1,8 @@
 package feature_test
 
 import (
+	"fmt"
+	"net/url"
 	"testing"
 
 	"go.laravel.com/auth"
@@ -188,4 +190,117 @@ func TestWorkspaceRetainsDataWhenMemberCreatorIsDeleted(t *testing.T) {
 	if _, err := db.Table("users").WhereEq("id", owner.ID).Delete(client.Context()); err == nil {
 		t.Fatal("expected deleting the workspace owner to be restricted")
 	}
+}
+
+func TestWorkspaceSelectionIsSessionScopedAndRequiredForMultipleMemberships(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	member := client.Create(factories.User)
+	outsider := client.Create(factories.User)
+	workspaceID, err := models.WorkspaceIDForUser(client.Context(), owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.AddWorkspaceMember(client.Context(), workspaceID, member.ID, models.WorkspaceRoleMember); err != nil {
+		t.Fatal(err)
+	}
+
+	client.ActingAs(&member).Get("/lead-imports").AssertRedirect("/workspaces")
+	client.ActingAs(&member).Get("/workspaces").AssertOK().AssertInertia("Workspaces/Index")
+	client.ActingAs(&member).
+		Post(fmt.Sprintf("/workspaces/%d/selection", workspaceID), nil).
+		AssertRedirect("/app").
+		AssertSessionHas(models.ActiveWorkspaceKey, workspaceID)
+	client.ActingAs(&member).Get("/lead-imports").AssertOK().AssertInertia("LeadImports/Index")
+
+	client.ActingAs(&outsider).
+		Post(fmt.Sprintf("/workspaces/%d/selection", workspaceID), nil).
+		AssertNotFound()
+}
+
+func TestWorkspaceCreationSelectsNewWorkspace(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+
+	client.Get("/workspaces").AssertRedirect("/login")
+	client.ActingAs(&owner).
+		From("/workspaces").
+		Post("/workspaces", url.Values{"name": {"   "}}).
+		AssertRedirectBackWithErrors("name")
+
+	response := client.ActingAs(&owner).Post("/workspaces", url.Values{"name": {"  Sales Team  "}})
+	response.AssertRedirect("/workspaces")
+
+	workspace, err := db.Table("workspaces").
+		WhereEq("owner_user_id", owner.ID).
+		WhereEq("name", "Sales Team").
+		First[models.Workspace](client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.AssertSessionHas(models.ActiveWorkspaceKey, workspace.ID)
+
+	membershipCount, err := db.Table("workspace_members").
+		WhereEq("workspace_id", workspace.ID).
+		WhereEq("user_id", owner.ID).
+		Count(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if membershipCount != 1 {
+		t.Fatalf("new workspace owner membership count = %d, want 1", membershipCount)
+	}
+}
+
+func TestWorkspaceOwnersManageExistingMembers(t *testing.T) {
+	client := tests.New(t)
+	owner := client.Create(factories.User)
+	member := client.Create(factories.User)
+	candidate := client.Create(factories.User)
+	outsider := client.Create(factories.User)
+	workspaceID, err := models.WorkspaceIDForUser(client.Context(), owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.AddWorkspaceMember(client.Context(), workspaceID, member.ID, models.WorkspaceRoleMember); err != nil {
+		t.Fatal(err)
+	}
+	membersPath := fmt.Sprintf("/workspaces/%d/members", workspaceID)
+
+	client.Get(membersPath).AssertRedirect("/login")
+	client.ActingAs(&outsider).Get(membersPath).AssertNotFound()
+	client.ActingAs(&member).
+		Post(membersPath, url.Values{"email": {candidate.Email}}).
+		AssertForbidden()
+
+	client.ActingAs(&owner).
+		Post(membersPath, url.Values{"email": {candidate.Email}}).
+		AssertRedirect(membersPath)
+	client.AssertDatabaseHas("workspace_members", db.Values{
+		"workspace_id": workspaceID,
+		"user_id":      candidate.ID,
+		"role":         models.WorkspaceRoleMember,
+	})
+	client.ActingAs(&member).Get(membersPath).AssertOK().AssertInertia("Workspaces/Members")
+
+	client.ActingAs(&owner).
+		From(membersPath).
+		Post(membersPath, url.Values{"email": {candidate.Email}}).
+		AssertRedirectBackWithErrors("email")
+	client.ActingAs(&owner).
+		From(membersPath).
+		Post(membersPath, url.Values{"email": {"missing@example.com"}}).
+		AssertRedirectBackWithErrors("email")
+
+	client.ActingAs(&owner).
+		Delete(fmt.Sprintf("%s/%d", membersPath, candidate.ID)).
+		AssertRedirect(membersPath)
+	client.AssertDatabaseMissing("workspace_members", db.Values{
+		"workspace_id": workspaceID,
+		"user_id":      candidate.ID,
+	})
+	client.ActingAs(&owner).
+		Delete(fmt.Sprintf("%s/%d", membersPath, owner.ID)).
+		AssertForbidden()
+	client.ActingAs(&candidate).Get(membersPath).AssertNotFound()
 }
