@@ -73,19 +73,31 @@ func Index(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
+	activities, err := db.Table("task_activities").
+		WhereEq("user_id", user.ID).
+		Latest("created_at").
+		OrderByDesc("id").
+		Limit(10).
+		Get[models.TaskActivity](r.Context())
+	if err != nil {
+		slog.ErrorContext(r.Context(), "tasks.Index activity query failed", "error", err)
+		return web.Abort(http.StatusInternalServerError)
+	}
+
 	lastPage := (total + perPage - 1) / perPage
 	if lastPage < 1 {
 		lastPage = 1
 	}
 
 	return inertia.Render("Tasks/Index", inertia.Props{
-		"tasks":    tasks,
-		"user":     user,
-		"search":   search,
-		"sort":     filters.Sort,
-		"page":     page,
-		"lastPage": lastPage,
-		"total":    total,
+		"tasks":      tasks,
+		"activities": activities,
+		"user":       user,
+		"search":     search,
+		"sort":       filters.Sort,
+		"page":       page,
+		"lastPage":   lastPage,
+		"total":      total,
 	})
 }
 

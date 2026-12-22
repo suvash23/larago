@@ -18,8 +18,16 @@ interface User {
     email: string;
 }
 
+interface TaskActivity {
+    id: number;
+    task_title: string;
+    action: string;
+    created_at: string;
+}
+
 interface Props {
     tasks: Task[];
+    activities: TaskActivity[];
     user?: User;
     search?: string;
     sort?: 'created' | 'priority' | 'due_date';
@@ -46,6 +54,13 @@ const formatDueDate = (dueDate: string) => {
         year: year !== new Date().getFullYear() ? 'numeric' : undefined,
     }).format(new Date(year, month - 1, day));
 };
+
+const formatActivityDate = (createdAt: string) =>
+    `${new Intl.DateTimeFormat('en', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+    }).format(new Date(createdAt))} UTC`;
 
 const getDueState = (dueDate: string) => {
     const [year, month, day] = dueDate.slice(0, 10).split('-').map(Number);
@@ -102,6 +117,7 @@ function CalendarIcon({ className = 'size-4' }: { className?: string }) {
 
 export default function Index({
     tasks,
+    activities,
     user,
     search = '',
     sort = 'created',
@@ -566,6 +582,41 @@ export default function Index({
                                 </button>
                             </div>
                         </div>
+                    )}
+                </section>
+
+                <section className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+                    <div className="border-b border-zinc-200 px-4 py-3 sm:px-5">
+                        <h2 className="text-sm font-semibold">Recent activity</h2>
+                        <p className="mt-0.5 text-xs text-zinc-500">The latest changes to your tasks</p>
+                    </div>
+                    {activities.length === 0 ? (
+                        <p className="px-4 py-8 text-center text-sm text-zinc-500 sm:px-5">
+                            Your task activity will appear here.
+                        </p>
+                    ) : (
+                        <ol className="divide-y divide-zinc-100">
+                            {activities.map((activity) => (
+                                <li key={activity.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
+                                    <span
+                                        aria-hidden="true"
+                                        className="mt-1.5 size-2 shrink-0 rounded-full bg-zinc-300"
+                                    />
+                                    <div className="min-w-0 flex-1 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                                        <p className="text-sm text-zinc-700">
+                                            <span className="font-medium capitalize">{activity.action}</span>
+                                            <span className="break-words"> “{activity.task_title}”</span>
+                                        </p>
+                                        <time
+                                            dateTime={activity.created_at}
+                                            className="mt-1 block shrink-0 text-xs text-zinc-400 sm:mt-0"
+                                        >
+                                            {formatActivityDate(activity.created_at)}
+                                        </time>
+                                    </div>
+                                </li>
+                            ))}
+                        </ol>
                     )}
                 </section>
             </main>

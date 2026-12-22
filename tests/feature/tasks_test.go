@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"testing"
+	"time"
 
 	"go.laravel.com/db"
 
@@ -20,7 +21,49 @@ func TestTasksIndexRenders(t *testing.T) {
 		"password": {"secret123"},
 	}).AssertRedirect("/")
 
-	client.Get("/").AssertOK().AssertInertia("Tasks/Index")
+	client.Get("/").
+		AssertOK().
+		AssertInertia("Tasks/Index").
+		AssertProp("activities", []models.TaskActivity{})
+}
+
+func TestTasksIndexShowsOnlyTheTenMostRecentActivitiesForTheUser(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	otherUser := client.Create(factories.User)
+	now := client.Now()
+
+	for index := 0; index < 12; index++ {
+		err := db.Table("task_activities").Insert(client.Context(), db.Values{
+			"user_id":    user.ID,
+			"task_id":    int64(index + 1),
+			"task_title": fmt.Sprintf("Activity %02d", index),
+			"action":     "updated",
+			"created_at": now.Add(time.Duration(index) * time.Minute),
+		})
+		if err != nil {
+			t.Fatalf("expected activity to be created: %v", err)
+		}
+	}
+
+	err := db.Table("task_activities").Insert(client.Context(), db.Values{
+		"user_id":    otherUser.ID,
+		"task_id":    int64(99),
+		"task_title": "Another user's activity",
+		"action":     "updated",
+		"created_at": now.Add(24 * time.Hour),
+	})
+	if err != nil {
+		t.Fatalf("expected other user's activity to be created: %v", err)
+	}
+
+	client.ActingAs(&user).
+		Get("/").
+		AssertOK().
+		AssertInertia("Tasks/Index").
+		AssertProp("activities.0.task_title", "Activity 11").
+		AssertProp("activities.9.task_title", "Activity 02").
+		AssertPropMissing("activities.10")
 }
 
 func TestCanCreateToggleAndDeleteTask(t *testing.T) {
