@@ -26,6 +26,17 @@ The central product question is:
 
 The first audience is small businesses and lean marketing or sales teams that have contact lists and need to find the people worth following up with. This audience and its most important use cases should be validated before expanding into advanced automation or integrations.
 
+## Confirmed MVP decisions
+
+- Start with small B2B teams. The launch jurisdiction is undecided; campaign sending remains blocked until the Product Owner selects a jurisdiction and obtains the required compliance review.
+- Use `/` for the public marketing homepage and `/app` for the authenticated application.
+- Start with Owner and Member workspace roles. Defer a Sales-specific role until its permission needs are validated.
+- Support text, number, date, and boolean custom fields with basic segments.
+- Use the proposed scoring weights as configurable defaults. Opens are low-confidence and cannot qualify a lead on their own.
+- Target 500,000 rows / approximately 100 MiB in 30 minutes, subject to a production-like benchmark; this is a target, not a current guarantee.
+- Include configurable usage limits in the MVP and defer subscription billing.
+- Defer email-provider selection until a comparison. Reply ingestion is planned for Phase 2; provider-specific sending quotas and retention policy remain pre-launch decisions.
+
 ## Core workflow
 
 1. **Collect:** Import leads from CSV or add them manually. Capture contact details, source, consent information, and supported custom fields.

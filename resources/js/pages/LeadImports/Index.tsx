@@ -40,8 +40,8 @@ export default function Index({ imports }: Props) {
             <div className="mx-auto max-w-6xl">
                 <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <Link href="/" className="text-sm font-medium text-zinc-500 hover:text-zinc-900">
-                            ← Task Manager
+                        <Link href="/app" className="text-sm font-medium text-zinc-500 hover:text-zinc-900">
+                            ← App dashboard
                         </Link>
                         <h1 className="mt-3 text-3xl font-semibold tracking-tight">Lead imports</h1>
                         <p className="mt-1 text-sm text-zinc-500">Upload, map, and review large CSV imports.</p>

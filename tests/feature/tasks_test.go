@@ -19,9 +19,9 @@ func TestTasksIndexRenders(t *testing.T) {
 		"name":     {"Test User"},
 		"email":    {"test@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
-	client.Get("/").
+	client.Get("/app").
 		AssertOK().
 		AssertInertia("Tasks/Index").
 		AssertProp("activities", []models.TaskActivity{})
@@ -58,7 +58,7 @@ func TestTasksIndexShowsOnlyTheTenMostRecentActivitiesForTheUser(t *testing.T) {
 	}
 
 	client.ActingAs(&user).
-		Get("/").
+		Get("/app").
 		AssertOK().
 		AssertInertia("Tasks/Index").
 		AssertProp("activities.0.task_title", "Activity 11").
@@ -72,12 +72,12 @@ func TestCanCreateToggleAndDeleteTask(t *testing.T) {
 		"name":     {"Test User"},
 		"email":    {"tasks@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	// Create a task
 	client.Post("/tasks", url.Values{
 		"title": {"Learn Laravel Go"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	task, err := db.Table("tasks").WhereEq("title", "Learn Laravel Go").First[models.Task](client.Context())
 	if err != nil {
@@ -88,7 +88,7 @@ func TestCanCreateToggleAndDeleteTask(t *testing.T) {
 	}
 
 	// Toggle completion
-	client.Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).AssertRedirect("/")
+	client.Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).AssertRedirect("/app")
 
 	updated, err := db.Table("tasks").Find[models.Task](client.Context(), task.ID)
 	if err != nil {
@@ -99,7 +99,7 @@ func TestCanCreateToggleAndDeleteTask(t *testing.T) {
 	}
 
 	// Delete the task
-	client.Delete(fmt.Sprintf("/tasks/%d", task.ID)).AssertRedirect("/")
+	client.Delete(fmt.Sprintf("/tasks/%d", task.ID)).AssertRedirect("/app")
 
 	exists, err := db.Table("tasks").WhereEq("id", task.ID).Exists(client.Context())
 	if err != nil {
@@ -116,9 +116,9 @@ func TestTaskDueDateMustBeARealDate(t *testing.T) {
 		"name":     {"Test User"},
 		"email":    {"due-date@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
-	client.From("/").
+	client.From("/app").
 		Post("/tasks", url.Values{
 			"title":    {"Invalid due date task"},
 			"due_date": {"2026-02-30"},
@@ -132,12 +132,12 @@ func TestTaskCanBeCreatedWithAValidDueDate(t *testing.T) {
 		"name":     {"Test User"},
 		"email":    {"valid-due-date@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	client.Post("/tasks", url.Values{
 		"title":    {"Plan the next release"},
 		"due_date": {"2026-12-31"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	client.AssertDatabaseHas("tasks", db.Values{
 		"title":    "Plan the next release",
@@ -151,11 +151,11 @@ func TestTaskLifecyclePersistsActivityHistory(t *testing.T) {
 		"name":     {"Test User"},
 		"email":    {"activity@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	client.Post("/tasks", url.Values{
 		"title": {"Track release tasks"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	task, err := db.Table("tasks").
 		WhereEq("title", "Track release tasks").
@@ -167,9 +167,9 @@ func TestTaskLifecyclePersistsActivityHistory(t *testing.T) {
 	client.Patch(fmt.Sprintf("/tasks/%d", task.ID), url.Values{
 		"title":    {"Release testing checklist"},
 		"priority": {"medium"},
-	}).AssertRedirect("/")
-	client.Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).AssertRedirect("/")
-	client.Delete(fmt.Sprintf("/tasks/%d", task.ID)).AssertRedirect("/")
+	}).AssertRedirect("/app")
+	client.Patch(fmt.Sprintf("/tasks/%d/toggle", task.ID), nil).AssertRedirect("/app")
+	client.Delete(fmt.Sprintf("/tasks/%d", task.ID)).AssertRedirect("/app")
 
 	activities, err := db.Table("task_activities").
 		WhereEq("task_id", task.ID).
@@ -203,22 +203,22 @@ func TestTasksCanBeSortedByPriority(t *testing.T) {
 		"name":     {"Test User"},
 		"email":    {"sorting@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	client.Post("/tasks", url.Values{
 		"title":    {"Low priority task"},
 		"priority": {"low"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 	client.Post("/tasks", url.Values{
 		"title":    {"High priority task"},
 		"priority": {"high"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 	client.Post("/tasks", url.Values{
 		"title":    {"Medium priority task"},
 		"priority": {"medium"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
-	client.Get("/?sort=priority").
+	client.Get("/app?sort=priority").
 		AssertOK().
 		AssertInertia("Tasks/Index").
 		AssertProp("sort", "priority").
@@ -237,7 +237,7 @@ func TestUsersCannotMutateAnotherUsersTask(t *testing.T) {
 			"title":    {"Owners private task"},
 			"priority": {"medium"},
 		}).
-		AssertRedirect("/")
+		AssertRedirect("/app")
 
 	task, err := db.Table("tasks").
 		WhereEq("title", "Owners private task").

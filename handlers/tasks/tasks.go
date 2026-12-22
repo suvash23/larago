@@ -124,7 +124,7 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/")
+	return web.Redirect("/app")
 }
 
 func Update(r *web.Request) *web.Response {
@@ -160,7 +160,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/")
+	return web.Redirect("/app")
 }
 
 func Toggle(r *web.Request) *web.Response {
@@ -195,7 +195,7 @@ func Toggle(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/")
+	return web.Redirect("/app")
 }
 
 func Destroy(r *web.Request) *web.Response {
@@ -223,7 +223,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect("/")
+	return web.Redirect("/app")
 }
 
 func dispatchTaskActivity(ctx context.Context, userID, taskID int64, title, action string) error {

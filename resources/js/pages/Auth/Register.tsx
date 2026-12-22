@@ -17,7 +17,7 @@ export default function Register() {
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 text-zinc-900">
             <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs">
                 <h1 className="text-xl font-semibold tracking-tight">Create account</h1>
-                <p className="mt-1 text-sm text-zinc-500">Get started with Task Manager</p>
+                <p className="mt-1 text-sm text-zinc-500">Create your LeadPulse account</p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                     <div>

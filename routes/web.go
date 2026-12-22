@@ -12,9 +12,11 @@ import (
 	authHandler "app/handlers/auth"
 	"app/handlers/leadimports"
 	"app/handlers/tasks"
+	"app/handlers/welcome"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", welcome.Show)
 	route.Get("/login", authHandler.ShowLogin).Name("login")
 	route.Post("/login", authHandler.Login)
 	route.Get("/register", authHandler.ShowRegister)
@@ -22,7 +24,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Post("/logout", authHandler.Logout)
 
 	route.Middleware(auth.Authenticate{}).Group(func(r *routing.Router) {
-		r.Get("/", tasks.Index)
+		r.Get("/app", tasks.Index)
 		r.Post("/tasks", tasks.Store)
 		r.Patch("/tasks/{id}", tasks.Update)
 		r.Patch("/tasks/{id}/toggle", tasks.Toggle)

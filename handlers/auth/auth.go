@@ -60,7 +60,7 @@ func Login(r *web.Request) *web.Response {
 		})
 	}
 
-	return web.Redirect("/")
+	return web.Redirect("/app")
 }
 
 func ShowRegister(r *web.Request) *web.Response {
@@ -94,7 +94,7 @@ func Register(r *web.Request) *web.Response {
 		return web.Abort(http.StatusInternalServerError)
 	}
 
-	return web.Redirect("/")
+	return web.Redirect("/app")
 }
 
 func Logout(r *web.Request) *web.Response {

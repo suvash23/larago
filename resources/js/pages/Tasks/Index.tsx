@@ -146,7 +146,7 @@ export default function Index({
         if (searchQuery === search && sortQuery === sort) return;
 
         const timeout = window.setTimeout(() => {
-            router.get('/', { q: searchQuery, sort: sortQuery, page: 1 }, { preserveState: true, replace: true });
+            router.get('/app', { q: searchQuery, sort: sortQuery, page: 1 }, { preserveState: true, replace: true });
         }, 300);
 
         return () => window.clearTimeout(timeout);
@@ -563,7 +563,7 @@ export default function Index({
                                     disabled={page <= 1}
                                     onClick={() =>
                                         router.get(
-                                            '/',
+                                            '/app',
                                             { q: searchQuery, sort: sortQuery, page: page - 1 },
                                             { preserveState: true },
                                         )
@@ -577,7 +577,7 @@ export default function Index({
                                     disabled={page >= lastPage}
                                     onClick={() =>
                                         router.get(
-                                            '/',
+                                            '/app',
                                             { q: searchQuery, sort: sortQuery, page: page + 1 },
                                             { preserveState: true },
                                         )

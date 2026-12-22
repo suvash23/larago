@@ -50,7 +50,7 @@ func TestTasksAPICRUD(t *testing.T) {
 		"name":     {"API User"},
 		"email":    {"api@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	const token = "larago-api-test-token"
 	useAPIToken(t, client, "api@example.com", token)
@@ -94,7 +94,7 @@ func TestTasksAPIValidation(t *testing.T) {
 		"name":     {"API Val User"},
 		"email":    {"apival@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	const token = "larago-api-validation-token"
 	useAPIToken(t, client, "apival@example.com", token)
@@ -115,7 +115,7 @@ func TestAPILoginIssuesAWorkingToken(t *testing.T) {
 		"name":     {"API Login User"},
 		"email":    {"login@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	client.PostJSON("/api/login", map[string]any{
 		"email":    "login@example.com",
@@ -162,7 +162,7 @@ func TestTasksAPIIsRateLimited(t *testing.T) {
 		"name":     {"API Rate User"},
 		"email":    {"rate@example.com"},
 		"password": {"secret123"},
-	}).AssertRedirect("/")
+	}).AssertRedirect("/app")
 
 	const token = "larago-api-rate-token"
 	useAPIToken(t, client, "rate@example.com", token)

@@ -15,6 +15,18 @@ The MVP must answer:
 3. Which leads show meaningful interest?
 4. Why were those leads identified, and what can the user do next?
 
+## Confirmed MVP decisions
+
+- Initial audience: small B2B teams. Launch jurisdiction remains undecided and blocks production campaign sending until the Product Owner selects a market and compliance requirements are reviewed.
+- Public marketing page: `/`. Authenticated application: `/app`.
+- Initial workspace roles: Owner and Member. Defer Sales-specific permissions.
+- Custom fields: text, number, date, and boolean. Start with basic saved-segment filters.
+- Scoring: use the suggested weights as configurable defaults; opens are low-confidence and never qualify a lead by themselves.
+- Import target: 500,000 rows / approximately 100 MiB within 30 minutes after production-like benchmarking. Treat this as a target, not a guarantee.
+- Email provider: defer selection until provider comparison. Reply ingestion is deferred to Phase 2.
+- Quotas: configurable usage limits in the MVP; subscription checkout and billing later.
+- Provider-specific send limits and jurisdiction-specific consent/retention policy remain pre-launch decisions owned by the Product Owner.
+
 ## 2. Scope
 
 ### Included
@@ -62,7 +74,7 @@ Every business-owned record and background job must be scoped to a workspace. A 
 
 - Users can create, view, update, archive, and search leads.
 - Initial standard fields: first name, last name, email, phone, company, job title, source, and timestamps.
-- Custom fields are defined at workspace scope and have explicit types. Initial supported types should be selected from text, number, date, and boolean after UX validation.
+- Custom fields are defined at workspace scope and have explicit text, number, date, or boolean types.
 - Normalize email for comparison while retaining the user's original display value.
 - Default duplicate matching is case-insensitive normalized email within the workspace.
 - Leads without an email may be stored, but are not automatically deduplicated by email.
@@ -77,7 +89,7 @@ Every business-owned record and background job must be scoped to a workspace. A 
 - Persist bounded checkpoints so a retry or worker restart resumes without duplicating already committed rows.
 - Make insert/update/skip/failure counts and elapsed processing time visible.
 - Allow cancellation and prevent further writes once cancellation is observed at a chunk boundary.
-- Initial operational target: 500,000 rows and approximately 100 MiB, subject to a production-like benchmark and database capacity test. The upload cap, row-size cap, chunk limits, queue timeout, storage, and worker settings must be considered together.
+- Initial operational target: 500,000 rows and approximately 100 MiB within 30 minutes, subject to a production-like benchmark and database capacity test. The upload cap, row-size cap, chunk limits, queue timeout, storage, and worker settings must be considered together.
 - Current implementation baseline accepts CSV uploads up to 512 MiB and processes bounded 20,000-row job slices. A local 100,000-row skip-mode test took about 301 seconds; linear extrapolation to 500,000 rows is roughly 25 minutes, not a guaranteed service-level objective. Benchmark before promising an import SLA.
 - On multi-host deployments, all import workers must be able to read the same private source file.
 
@@ -175,17 +187,14 @@ All workspace-owned records need a workspace key and tenant-scoped indexes/const
 
 ## 8. Decisions to resolve before implementation
 
-1. Which initial customer segment and launch jurisdictions should shape consent and sending requirements?
-2. Which email provider will be used first, and does it provide inbound reply and complaint webhooks?
-3. What exactly counts as consent/eligibility for the supported customer use cases, and what evidence must be retained?
-4. Which custom-field types and segment operators are required in the first release?
-5. What is the acceptable completion-time target for 500,000-row imports on production-like infrastructure?
-6. What are campaign sending limits, workspace quotas, and behavior when a quota is reached?
-7. Which workspace roles are needed at launch, and which actions can sales users perform?
-8. What score cap, event repetition rules, decay window, and hot/warm/cold thresholds should ship as defaults?
-9. Should reply ingestion be part of the first campaign release or the intelligence phase?
-10. What retention, export, and deletion guarantees are needed for lead, engagement, consent, and suppression data?
-11. Which billing provider and subscription tiers should be adopted, after the product's usage model is validated?
+1. Which launch jurisdiction will be supported first? The Product Owner owns this decision; campaigns must remain disabled until compliance requirements are reviewed.
+2. Which email provider will be selected, and what delivery, complaint, unsubscribe, and inbound-reply webhooks does it support?
+3. What consent evidence, retention period, export, and deletion guarantees are required for the selected jurisdiction?
+4. Which exact segment filters/operators ship first, and are segments live or materialized?
+5. What provider-specific sending limits and usage-limit behavior should be enforced?
+6. What score cap, event repetition rules, decay window, and hot/warm/cold thresholds should ship as configurable defaults?
+7. Which additional roles, if any, are needed after Owner and Member?
+8. Which billing provider and subscription tiers should be adopted after usage is validated?
 
 ## 9. Explicit non-goals
 

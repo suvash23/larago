@@ -16,7 +16,7 @@ export default function Login() {
         <div className="flex min-h-screen items-center justify-center bg-zinc-50 px-4 text-zinc-900">
             <div className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs">
                 <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
-                <p className="mt-1 text-sm text-zinc-500">Sign in to manage your tasks</p>
+                <p className="mt-1 text-sm text-zinc-500">Sign in to continue to LeadPulse</p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                     <div>

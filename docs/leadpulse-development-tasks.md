@@ -1,6 +1,6 @@
 # LeadPulse Development Task List
 
-**Status:** Draft execution order
+**Status:** In progress
 **Product plan:** [LeadPulse Product Plan](./leadpulse-product-plan.md)
 **MVP requirements:** [LeadPulse MVP Specification](./leadpulse-mvp-spec.md)
 
@@ -13,21 +13,21 @@ This list turns the product plan into implementation work. Complete tasks in dep
 - For work that has started but is incomplete, add `**Status:** In progress` under its heading.
 - For blocked work, add `**Status:** Blocked — <reason>` and keep its checkbox unchecked.
 - Record important validation results or follow-up work under the affected task.
-- **Next task:** LP-00 — Resolve MVP decisions.
+- **Next task:** LP-03 — Add workspace tenancy.
 
 ## Home page scope
 
 “Home page” can mean two different product surfaces:
 
-- The current `/` route is behind authentication and renders the task dashboard in [`routes/web.go`](../routes/web.go) and [`Tasks/Index.tsx`](../resources/js/pages/Tasks/Index.tsx).
-- [`Welcome.tsx`](../resources/js/pages/Welcome.tsx) is a starter page, but it is not wired to the current root route.
+- `/` is the public LeadPulse marketing homepage in [`Welcome.tsx`](../resources/js/pages/Welcome.tsx).
+- `/app` is the authenticated application and temporarily retains the task dashboard in [`Tasks/Index.tsx`](../resources/js/pages/Tasks/Index.tsx).
 
-Treat these as separate work items:
+The route split and public homepage are implemented. Keep these as separate product surfaces:
 
-1. A **public marketing homepage** that explains LeadPulse and guides visitors to sign up or log in.
-2. An **authenticated product dashboard** that answers “who is interested, why, and what should happen next?”
+1. The **public marketing homepage** explains LeadPulse and guides visitors to sign up or log in (LP-01, LP-02).
+2. The **authenticated product dashboard** should answer “who is interested, why, and what should happen next?” (LP-15).
 
-Before implementation, decide the guest/authenticated route behavior. Do not replace the authenticated dashboard with marketing content or expose private workspace data on the public page.
+Do not replace the authenticated dashboard with marketing content or expose private workspace data on the public page.
 
 ## Working rules
 
@@ -44,44 +44,51 @@ Before implementation, decide the guest/authenticated route behavior. Do not rep
 ### LP-00 — Resolve MVP decisions
 
 **Depends on:** None
+**Status:** Complete
 
-- [ ] Confirm the first customer segment and launch jurisdictions.
-- [ ] Decide whether the public marketing page uses `/` and where the authenticated dashboard lives.
-- [ ] Select the initial email delivery provider and confirm support for delivery, click, bounce, complaint, unsubscribe, and reply events.
-- [ ] Confirm the initial workspace roles and what sales users can access.
-- [ ] Choose the first custom-field types and segment filters.
-- [ ] Confirm initial scoring defaults, event repetition rules, score cap/window, and hot/warm/cold thresholds.
-- [ ] Set a testable import completion-time target for 500,000 rows on production-like infrastructure.
-- [ ] Record launch sending limits, suppression behavior, data retention expectations, and billing decisions or explicitly defer them.
-- [ ] Get qualified legal review for launch-market consent, unsubscribe, and retention requirements.
+- [x] Confirm the initial audience as small B2B teams; record the launch jurisdiction as undecided and a campaign-launch blocker.
+- [x] Set the public marketing homepage at `/` and the signed-in app at `/app`.
+- [x] Defer email-provider selection until a provider comparison; reply ingestion is Phase 2.
+- [x] Start with Owner and Member roles; defer a Sales-specific role.
+- [x] Choose text, number, date, and boolean custom fields with basic segments.
+- [x] Use the suggested scoring weights as configurable defaults; opens are low confidence and cannot qualify a lead alone.
+- [x] Set a 30-minute target for 500,000 rows / approximately 100 MiB, subject to a production-like benchmark.
+- [x] Include configurable usage limits in the MVP and defer subscription billing.
+- [x] Record provider-specific sending quotas and jurisdiction-specific consent/retention policy as pre-launch decisions owned by the Product Owner.
 
-**Done when:** Decisions and deferrals are recorded in the product specification, with an owner for any unresolved launch blocker.
+**Done when:** Decisions and deferrals are recorded in the product specification, with an owner for any unresolved launch blocker. The Product Owner owns the launch-jurisdiction, provider, sending-quota, and retention decisions.
 
 ## Phase 1 — Brand surface and multi-tenant foundation
 
 ### LP-01 — Establish public and authenticated route behavior
 
 **Depends on:** LP-00
+**Status:** Complete
 
-- [ ] Define guest behavior for `/`, `/login`, and `/register`.
-- [ ] Define the post-login destination and route for the authenticated dashboard.
-- [ ] Preserve the existing task dashboard only if it remains useful during transition; otherwise plan its removal or replacement explicitly.
-- [ ] Ensure public pages never receive workspace-private props.
+- [x] Define guest behavior for `/`, `/login`, and `/register`.
+- [x] Define the post-login destination and route for the authenticated dashboard.
+- [x] Keep the existing task dashboard at `/app` temporarily; LP-15 will replace it with the product dashboard.
+- [x] Ensure the public homepage does not receive workspace-private props.
 
 **Done when:** Route behavior is documented and covered for guest, authenticated, and unauthenticated visitors.
+
+**Validation:** Focused auth and task route feature tests pass.
 
 ### LP-02 — Build the public LeadPulse homepage
 
 **Depends on:** LP-01
+**Status:** Complete
 
-- [ ] Replace or retire the starter Welcome page with LeadPulse branding and the approved product positioning: “Find interest. Identify opportunities. Convert leads.”
-- [ ] Explain the Collect → Engage → Qualify workflow and the “who is interested, why, what next?” value proposition.
-- [ ] Present only capabilities that are implemented; distinguish planned features from available ones.
-- [ ] Include trust-focused messaging about consent, suppression, unsubscribe handling, and the limitations of open tracking.
-- [ ] Add clear sign-up and login calls to action, responsive navigation, page title/description, and accessible keyboard/focus behavior.
-- [ ] Review mobile, tablet, and desktop layouts in the browser.
+- [x] Replace or retire the starter Welcome page with LeadPulse branding and the approved product positioning: “Find interest. Identify opportunities. Convert leads.”
+- [x] Explain the Collect → Engage → Qualify workflow and the “who is interested, why, what next?” value proposition.
+- [x] Present only capabilities that are implemented; distinguish planned features from available ones.
+- [x] Include trust-focused messaging about consent, suppression, unsubscribe handling, and the limitations of open tracking.
+- [x] Add clear sign-up and login calls to action, responsive navigation, page title/description, and accessible keyboard/focus behavior.
+- [x] Review mobile, tablet, and desktop layouts in the browser.
 
 **Done when:** The public page represents the approved product without unsupported claims; all links and responsive/accessibility checks pass.
+
+**Validation:** Browser review covered mobile, tablet, and desktop layouts, the registration link, page title/description, and keyboard focus. `npm run types:check`, `npm run build`, and focused `Welcome.tsx` lint/format checks pass.
 
 ### LP-03 — Add workspace tenancy
 
