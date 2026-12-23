@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link, router } from '@inertiajs/react';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface LeadImport {
     id: number;
@@ -46,7 +47,7 @@ const formatBytes = (value: number) => {
     return `${(value / (1024 * 1024)).toFixed(1)} MB`;
 };
 
-export default function Show({ import: leadImport, timings, errors }: Props) {
+function Show({ import: leadImport, timings, errors }: Props) {
     const isActive = leadImport.status === 'queued' || leadImport.status === 'processing';
     const percent =
         leadImport.status === 'completed'
@@ -194,3 +195,5 @@ export default function Show({ import: leadImport, timings, errors }: Props) {
         </main>
     );
 }
+
+export default Object.assign(Show, { layout: appLayout('imports') });

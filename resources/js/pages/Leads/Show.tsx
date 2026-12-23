@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import FlashMessage from '../../components/FlashMessage';
 import { CustomField, Lead } from '../../components/LeadForm';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface Props {
     lead: Lead;
@@ -21,7 +22,7 @@ function Detail({ label, value }: { label: string; value: string | null }) {
     );
 }
 
-export default function Show({ lead, customFields, scoreExplanation }: Props) {
+function Show({ lead, customFields, scoreExplanation }: Props) {
     const archiveForm = useForm({});
 
     const archive = () => {
@@ -129,3 +130,5 @@ export default function Show({ lead, customFields, scoreExplanation }: Props) {
         </main>
     );
 }
+
+export default Object.assign(Show, { layout: appLayout('leads') });

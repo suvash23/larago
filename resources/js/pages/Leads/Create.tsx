@@ -1,12 +1,13 @@
 import { Link } from '@inertiajs/react';
 import FlashMessage from '../../components/FlashMessage';
 import LeadForm, { CustomField } from '../../components/LeadForm';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface Props {
     customFields: CustomField[];
 }
 
-export default function Create({ customFields }: Props) {
+function Create({ customFields }: Props) {
     return (
         <main className="min-h-screen bg-[#f7f8fa] px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-4xl">
@@ -25,3 +26,5 @@ export default function Create({ customFields }: Props) {
         </main>
     );
 }
+
+export default Object.assign(Create, { layout: appLayout('leads') });

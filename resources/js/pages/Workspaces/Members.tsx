@@ -1,5 +1,6 @@
 import { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface Workspace {
     id: number;
@@ -26,7 +27,7 @@ interface Props {
     status?: string;
 }
 
-export default function Members({ workspace, members, canManage, status }: Props) {
+function Members({ workspace, members, canManage, status }: Props) {
     const form = useForm({ email: '' });
 
     const addMember = (event: FormEvent) => {
@@ -116,6 +117,8 @@ export default function Members({ workspace, members, canManage, status }: Props
         </main>
     );
 }
+
+export default Object.assign(Members, { layout: appLayout('workspaces') });
 
 function RemoveMemberForm({ workspaceID, member }: { workspaceID: number; member: Member }) {
     const form = useForm({});

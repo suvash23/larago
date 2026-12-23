@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, router, useForm } from '@inertiajs/react';
+import { appLayout } from '../../layouts/AppLayout';
 
 type Priority = 'low' | 'medium' | 'high';
 
@@ -37,6 +38,7 @@ interface Props {
 }
 
 type Filter = 'all' | 'active' | 'completed';
+type DashboardTab = 'activity' | 'tasks';
 
 const priorityStyles: Record<Priority, string> = {
     low: 'border-emerald-200 bg-emerald-50 text-emerald-700',
@@ -115,17 +117,9 @@ function CalendarIcon({ className = 'size-4' }: { className?: string }) {
     );
 }
 
-export default function Index({
-    tasks,
-    activities,
-    user,
-    search = '',
-    sort = 'created',
-    page = 1,
-    lastPage = 1,
-    total = 0,
-}: Props) {
+function Index({ tasks, activities, user, search = '', sort = 'created', page = 1, lastPage = 1, total = 0 }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
+    const [activeTab, setActiveTab] = useState<DashboardTab>('activity');
     const [editingId, setEditingId] = useState<number | null>(null);
     const [searchQuery, setSearchQuery] = useState(search);
     const [sortQuery, setSortQuery] = useState(sort);
@@ -214,37 +208,14 @@ export default function Index({
 
     return (
         <div className="min-h-screen bg-[#f7f8fa] text-zinc-900">
-            <header className="border-b border-zinc-200/80 bg-white">
-                <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center gap-3">
-                        <div className="grid size-9 place-items-center rounded-xl bg-zinc-900 text-white shadow-sm">
-                            <CheckIcon className="size-5" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-semibold tracking-tight">Task Manager</p>
-                            <p className="text-xs text-zinc-500">Stay on top of your day</p>
-                        </div>
+            <main className="min-h-screen min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+                <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+                            Workspace overview
+                        </p>
+                        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Dashboard</h1>
                     </div>
-                    <nav className="flex items-center gap-2">
-                        <Link
-                            href="/leads"
-                            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
-                        >
-                            Leads
-                        </Link>
-                        <Link
-                            href="/lead-imports"
-                            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
-                        >
-                            Lead imports
-                        </Link>
-                        <Link
-                            href="/workspaces"
-                            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
-                        >
-                            Workspaces
-                        </Link>
-                    </nav>
                     {user && (
                         <div className="flex items-center gap-3">
                             <div className="hidden text-right sm:block">
@@ -252,7 +223,7 @@ export default function Index({
                                 <p className="text-xs text-zinc-500">{user.email}</p>
                             </div>
                             <div
-                                className="grid size-9 place-items-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
+                                className="grid size-9 place-items-center rounded-full bg-white text-xs font-semibold text-zinc-700 ring-1 ring-zinc-200"
                                 aria-label={user.name}
                             >
                                 {initials}
@@ -260,17 +231,78 @@ export default function Index({
                             <button
                                 type="button"
                                 onClick={() => router.post('/logout')}
-                                className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
+                                className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
                             >
                                 Logout
                             </button>
                         </div>
                     )}
-                </div>
-            </header>
+                </header>
 
-            <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div role="group" aria-label="Dashboard sections" className="mb-6 flex gap-1 border-b border-zinc-200">
+                    {(
+                        [
+                            ['activity', 'Activity'],
+                            ['tasks', 'My tasks'],
+                        ] as const
+                    ).map(([tab, label]) => (
+                        <button
+                            key={tab}
+                            type="button"
+                            aria-pressed={activeTab === tab}
+                            onClick={() => setActiveTab(tab)}
+                            className={`-mb-px border-b-2 px-4 py-3 text-sm font-medium transition ${
+                                activeTab === tab
+                                    ? 'border-indigo-600 text-indigo-700'
+                                    : 'border-transparent text-zinc-500 hover:text-zinc-800'
+                            }`}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+
+                <section
+                    className={`rounded-2xl border border-zinc-200 bg-white px-6 py-12 text-center shadow-sm sm:px-10 ${
+                        activeTab === 'activity' ? '' : 'hidden'
+                    }`}
+                >
+                    <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-indigo-50 text-indigo-600">
+                        <span aria-hidden="true" className="text-xl font-semibold">
+                            A
+                        </span>
+                    </div>
+                    <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600">
+                        Activity feed
+                    </p>
+                    <h2 className="mt-2 text-lg font-semibold tracking-tight">
+                        Your workspace activity will appear here
+                    </h2>
+                    <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-zinc-500">
+                        Lead and campaign activity will show up once those event feeds are implemented. This space is
+                        ready for real workspace data—no sample activity or placeholder metrics.
+                    </p>
+                    <div className="mt-6 flex flex-wrap justify-center gap-2">
+                        <Link
+                            href="/leads"
+                            className="inline-flex min-h-10 items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                        >
+                            View leads
+                        </Link>
+                        <Link
+                            href="/lead-imports"
+                            className="inline-flex min-h-10 items-center rounded-lg border border-zinc-200 px-4 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                        >
+                            View imports
+                        </Link>
+                    </div>
+                </section>
+
+                <div
+                    className={`mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between ${
+                        activeTab === 'tasks' ? '' : 'hidden'
+                    }`}
+                >
                     <div>
                         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">Workspace</p>
                         <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">My tasks</h1>
@@ -291,7 +323,11 @@ export default function Index({
                     </div>
                 </div>
 
-                <section className="mb-6 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
+                <section
+                    className={`mb-6 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5 ${
+                        activeTab === 'tasks' ? '' : 'hidden'
+                    }`}
+                >
                     <form onSubmit={handleSubmit}>
                         <label htmlFor="task-title" className="mb-2 block text-sm font-medium">
                             Add a new task
@@ -338,7 +374,11 @@ export default function Index({
                     </form>
                 </section>
 
-                <section className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+                <section
+                    className={`overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm ${
+                        activeTab === 'tasks' ? '' : 'hidden'
+                    }`}
+                >
                     <div className="border-b border-zinc-200 px-4 py-3 sm:px-5">
                         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                             <div className="relative md:w-72">
@@ -605,9 +645,13 @@ export default function Index({
                     )}
                 </section>
 
-                <section className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+                <section
+                    className={`mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm ${
+                        activeTab === 'tasks' ? '' : 'hidden'
+                    }`}
+                >
                     <div className="border-b border-zinc-200 px-4 py-3 sm:px-5">
-                        <h2 className="text-sm font-semibold">Recent activity</h2>
+                        <h2 className="text-sm font-semibold">Recent task activity</h2>
                         <p className="mt-0.5 text-xs text-zinc-500">The latest changes to your tasks</p>
                     </div>
                     {activities.length === 0 ? (
@@ -643,3 +687,5 @@ export default function Index({
         </div>
     );
 }
+
+export default Object.assign(Index, { layout: appLayout('dashboard') });

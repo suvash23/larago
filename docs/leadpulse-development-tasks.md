@@ -262,9 +262,13 @@ Do not replace the authenticated dashboard with marketing content or expose priv
 
 ### LP-15 — Replace the authenticated task home with a LeadPulse dashboard
 
-**Depends on:** LP-06, LP-12, LP-13, LP-14
+**Data dependencies:** LP-06, LP-12, LP-13, LP-14. The navigation and tab shell may be built ahead of these; populate the dashboard feed and metrics only when their real data sources are available.
 
-- [ ] Replace or repurpose the current authenticated task dashboard as the signed-in LeadPulse home.
+- **Status:** In progress — the dashboard shell is in place; data-backed activity and metrics remain deferred.
+- [x] Replace or repurpose the current authenticated task dashboard as the signed-in LeadPulse home.
+- [x] Add Activity and My tasks tabs, preserving the existing task-management behavior.
+- [x] Keep the Activity tab free of sample events and placeholder metrics until real feed data is available.
+- [x] Keep the persistent app sidebar visible across existing authenticated dashboard, lead, import, and workspace pages.
 - [ ] Show workspace-scoped hot/warm/qualified counts with clear definitions.
 - [ ] Surface high-intent leads with score explanations and an obvious next action.
 - [ ] Show recent campaign activity, import status, and actionable setup warnings.

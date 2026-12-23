@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface LeadImport {
     id: number;
@@ -34,7 +35,7 @@ const statusStyles: Record<string, string> = {
     cancelled: 'bg-zinc-100 text-zinc-600',
 };
 
-export default function Index({ imports }: Props) {
+function Index({ imports }: Props) {
     return (
         <main className="min-h-screen bg-[#f7f8fa] px-4 py-8 text-zinc-900 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-6xl">
@@ -135,3 +136,5 @@ export default function Index({ imports }: Props) {
         </main>
     );
 }
+
+export default Object.assign(Index, { layout: appLayout('imports') });

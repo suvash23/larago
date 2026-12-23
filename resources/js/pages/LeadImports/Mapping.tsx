@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Link, useForm } from '@inertiajs/react';
+import { appLayout } from '../../layouts/AppLayout';
 
 type FieldName = 'first_name' | 'last_name' | 'email' | 'phone' | 'company' | 'job_title';
 type MappingFields = Record<`${FieldName}_column`, string>;
@@ -25,7 +26,7 @@ const fields: { name: FieldName; label: string; required: boolean }[] = [
     { name: 'job_title', label: 'Job title', required: false },
 ];
 
-export default function Mapping({ import: leadImport, suggestedMapping }: Props) {
+function Mapping({ import: leadImport, suggestedMapping }: Props) {
     const initialData = Object.fromEntries(
         fields.map(({ name }) => [`${name}_column`, suggestedMapping[name]?.toString() ?? '']),
     ) as MappingFields;
@@ -188,3 +189,5 @@ export default function Mapping({ import: leadImport, suggestedMapping }: Props)
         </main>
     );
 }
+
+export default Object.assign(Mapping, { layout: appLayout('imports') });

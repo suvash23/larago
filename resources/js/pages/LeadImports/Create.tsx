@@ -1,11 +1,12 @@
 import { FormEvent } from 'react';
 import { Link, useForm } from '@inertiajs/react';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface Props {
     maxFileBytes: number;
 }
 
-export default function Create({ maxFileBytes }: Props) {
+function Create({ maxFileBytes }: Props) {
     const form = useForm<{ file: File | null }>({ file: null });
     const maxFileMegabytes = Math.floor(maxFileBytes / (1024 * 1024));
 
@@ -79,3 +80,5 @@ export default function Create({ maxFileBytes }: Props) {
         </main>
     );
 }
+
+export default Object.assign(Create, { layout: appLayout('imports') });

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import FlashMessage from '../../components/FlashMessage';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface LeadRow {
     id: number;
@@ -35,7 +36,7 @@ const stageStyles: Record<string, string> = {
 const stageLabel = (stage: string) => stage.replaceAll('_', ' ');
 const formatDate = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value));
 
-export default function Index({ leads, search, page, lastPage, total }: Props) {
+function Index({ leads, search, page, lastPage, total }: Props) {
     const [query, setQuery] = useState(search);
     const [searching, setSearching] = useState(false);
 
@@ -245,3 +246,5 @@ export default function Index({ leads, search, page, lastPage, total }: Props) {
         </main>
     );
 }
+
+export default Object.assign(Index, { layout: appLayout('leads') });

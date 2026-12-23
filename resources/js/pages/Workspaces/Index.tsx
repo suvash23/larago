@@ -1,5 +1,6 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
+import { appLayout } from '../../layouts/AppLayout';
 
 interface Workspace {
     id: number;
@@ -17,7 +18,7 @@ interface Props {
     status?: string;
 }
 
-export default function Index({ workspaces, activeWorkspaceID, status }: Props) {
+function Index({ workspaces, activeWorkspaceID, status }: Props) {
     const form = useForm({ name: '' });
 
     const createWorkspace = (event: FormEvent) => {
@@ -137,3 +138,5 @@ export default function Index({ workspaces, activeWorkspaceID, status }: Props) 
         </main>
     );
 }
+
+export default Object.assign(Index, { layout: appLayout('workspaces') });
