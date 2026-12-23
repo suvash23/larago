@@ -1,7 +1,10 @@
 package models
 
 import (
+	"context"
 	"time"
+
+	"go.laravel.com/auth"
 )
 
 type LeadLifecycleStage string
@@ -30,6 +33,7 @@ type Lead struct {
 	LifecycleStage   LeadLifecycleStage `json:"lifecycle_stage" db:",default"`
 	EngagementScore  int64              `json:"engagement_score" db:",default"`
 	CampaignEligible bool               `json:"campaign_eligible" db:",default"`
+	ArchivedAt       *time.Time         `json:"archived_at"`
 	CreatedAt        time.Time          `json:"created_at"`
 	UpdatedAt        time.Time          `json:"updated_at"`
 
@@ -38,4 +42,28 @@ type Lead struct {
 	CustomValues      []LeadCustomValue      `json:"custom_values,omitzero" model:"has_many"`
 	ConsentEvents     []LeadConsentEvent     `json:"consent_events,omitzero" model:"has_many"`
 	SuppressionEvents []LeadSuppressionEvent `json:"suppression_events,omitzero" model:"has_many"`
+}
+
+func ViewLead(lead *Lead) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		return leadWorkspaceAccess(ctx, user, lead)
+	}
+}
+
+func ManageLead(lead *Lead) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		return leadWorkspaceAccess(ctx, user, lead)
+	}
+}
+
+func leadWorkspaceAccess(ctx context.Context, user *User, lead *Lead) error {
+	_, exists, err := workspaceMember(ctx, lead.WorkspaceID, user.ID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return auth.DenyAsNotFound()
+	}
+
+	return nil
 }

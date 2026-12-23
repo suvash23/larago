@@ -103,6 +103,20 @@ func ViewWorkspace(workspace *Workspace) auth.Ability[User] {
 	}
 }
 
+func AccessWorkspace(workspaceID int64) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		_, exists, err := workspaceMember(ctx, workspaceID, user.ID)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
+}
+
 func ManageWorkspace(workspace *Workspace) auth.Ability[User] {
 	return func(ctx context.Context, user *User) error {
 		member, exists, err := workspaceMember(ctx, workspace.ID, user.ID)

@@ -3,7 +3,6 @@ package leadimports
 import (
 	"context"
 	"encoding/csv"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,6 +21,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/handlers"
 	"app/jobs"
 	"app/models"
 )
@@ -56,9 +56,9 @@ type importTimings struct {
 }
 
 func Index(r *web.Request) *web.Response {
-	workspaceID, err := currentWorkspaceID(r)
+	workspaceID, err := handlers.ActiveWorkspaceID(r)
 	if err != nil {
-		return workspaceFailure(r, "lead imports workspace lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead imports workspace lookup failed", err)
 	}
 
 	imports, err := db.Table("lead_imports").
@@ -81,17 +81,17 @@ func Index(r *web.Request) *web.Response {
 }
 
 func Create(r *web.Request) *web.Response {
-	if _, err := currentWorkspaceID(r); err != nil {
-		return workspaceFailure(r, "lead import creation workspace lookup failed", err)
+	if _, err := handlers.ActiveWorkspaceID(r); err != nil {
+		return handlers.WorkspaceFailure(r, "lead import creation workspace lookup failed", err)
 	}
 
 	return inertia.Render("LeadImports/Create", inertia.Props{"maxFileBytes": maxLeadImportBytes})
 }
 
 func Store(r *web.Request) *web.Response {
-	workspaceID, err := currentWorkspaceID(r)
+	workspaceID, err := handlers.ActiveWorkspaceID(r)
 	if err != nil {
-		return workspaceFailure(r, "lead import upload workspace lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead import upload workspace lookup failed", err)
 	}
 
 	form, err := r.Validate[StoreLeadImport]()
@@ -154,7 +154,7 @@ func Edit(r *web.Request) *web.Response {
 	}
 	importRecord, found, err := ownedImport(r, importID)
 	if err != nil {
-		return workspaceFailure(r, "lead import mapping lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead import mapping lookup failed", err)
 	}
 	if !found {
 		return web.Abort(http.StatusNotFound)
@@ -176,7 +176,7 @@ func Start(r *web.Request) *web.Response {
 	}
 	importRecord, found, err := ownedImport(r, importID)
 	if err != nil {
-		return workspaceFailure(r, "lead import lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead import lookup failed", err)
 	}
 	if !found {
 		return web.Abort(http.StatusNotFound)
@@ -268,7 +268,7 @@ func Show(r *web.Request) *web.Response {
 	}
 	importRecord, found, err := ownedImport(r, importID)
 	if err != nil {
-		return workspaceFailure(r, "lead import results lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead import results lookup failed", err)
 	}
 	if !found {
 		return web.Abort(http.StatusNotFound)
@@ -300,7 +300,7 @@ func Cancel(r *web.Request) *web.Response {
 	}
 	importRecord, found, err := ownedImport(r, importID)
 	if err != nil {
-		return workspaceFailure(r, "lead import cancellation lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead import cancellation lookup failed", err)
 	}
 	if !found {
 		return web.Abort(http.StatusNotFound)
@@ -340,7 +340,7 @@ func Errors(r *web.Request) *web.Response {
 	}
 	importRecord, found, err := ownedImport(r, importID)
 	if err != nil {
-		return workspaceFailure(r, "lead import error download lookup failed", err)
+		return handlers.WorkspaceFailure(r, "lead import error download lookup failed", err)
 	}
 	if !found {
 		return web.Abort(http.StatusNotFound)
@@ -378,7 +378,7 @@ func pathImportID(r *web.Request) (int64, *web.Response) {
 }
 
 func ownedImport(r *web.Request, id int64) (models.LeadImport, bool, error) {
-	workspaceID, err := currentWorkspaceID(r)
+	workspaceID, err := handlers.ActiveWorkspaceID(r)
 	if err != nil {
 		return models.LeadImport{}, false, err
 	}
@@ -396,29 +396,6 @@ func ownedImport(r *web.Request, id int64) (models.LeadImport, bool, error) {
 	}
 
 	return imports[0], true, nil
-}
-
-func currentWorkspaceID(r *web.Request) (int64, error) {
-	selectedID, _ := r.Session().Value[int64](models.ActiveWorkspaceKey)
-	workspaceID, err := models.WorkspaceIDForUserSelection(r, models.CurrentUser(r).ID, selectedID)
-	if err != nil {
-		if errors.Is(err, models.ErrWorkspaceSelectionRequired) {
-			r.Session().Forget(models.ActiveWorkspaceKey)
-		}
-		return 0, err
-	}
-
-	r.Session().Put(models.ActiveWorkspaceKey, workspaceID)
-	return workspaceID, nil
-}
-
-func workspaceFailure(r *web.Request, message string, err error) *web.Response {
-	if errors.Is(err, models.ErrWorkspaceSelectionRequired) {
-		return web.Redirect("/workspaces")
-	}
-
-	slog.ErrorContext(r.Context(), message, "error", err)
-	return web.Abort(http.StatusInternalServerError)
 }
 
 func summarizeImport(importRecord models.LeadImport) importSummary {

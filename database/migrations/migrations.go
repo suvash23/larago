@@ -19,4 +19,5 @@ var All = []db.Migration{
 	{Name: "2026_12_24_000005_create_lead_custom_values_table", Run: createLeadCustomValuesTable},
 	{Name: "2026_12_24_000006_create_lead_consent_events_table", Run: createLeadConsentEventsTable},
 	{Name: "2026_12_24_000007_create_lead_suppression_events_table", Run: createLeadSuppressionEventsTable},
+	{Name: "2026_12_24_000008_add_archived_at_to_leads_table", Run: addArchivedAtToLeadsTable},
 }

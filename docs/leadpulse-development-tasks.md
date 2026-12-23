@@ -13,7 +13,7 @@ This list turns the product plan into implementation work. Complete tasks in dep
 - For work that has started but is incomplete, add `**Status:** In progress` under its heading.
 - For blocked work, add `**Status:** Blocked — <reason>` and keep its checkbox unchecked.
 - Record important validation results or follow-up work under the affected task.
-- **Next task:** LP-05 — Define the workspace-scoped lead and compliance model.
+- **Next task:** LP-07 — Adapt and verify large CSV imports for workspaces.
 
 ## Home page scope
 
@@ -145,12 +145,16 @@ Do not replace the authenticated dashboard with marketing content or expose priv
 
 **Depends on:** LP-04, LP-05
 
-- [ ] Add lead list, detail, create, edit, archive, and search pages/actions.
-- [ ] Add typed validation and authorization for each action.
-- [ ] Display source, custom fields, lifecycle stage, score explanation, and eligibility state as they become available.
-- [ ] Provide empty, loading, validation-error, and not-found states.
+**Status:** Complete
+
+- [x] Add lead list, detail, create, edit, archive, and search pages/actions.
+- [x] Add typed validation and authorization for each action.
+- [x] Display source, custom fields, lifecycle stage, score explanation, and eligibility state as they become available.
+- [x] Provide empty, loading, validation-error, and not-found states.
 
 **Done when:** Feature tests cover happy paths, invalid input, and cross-workspace denial; frontend typecheck and build pass.
+
+**Validation:** Focused lead CRUD, validation, custom-field, archive, import-duplicate, workspace-selection, and cross-workspace feature tests pass. `go vet ./...`, `npm run types:check`, `npm run build`, and targeted frontend checks pass. Full `npm run check` reports only the pre-existing formatting issues in `Auth/Login.tsx` and `Auth/Register.tsx`. Tests use isolated databases; the local development database has not been migrated.
 
 ### LP-07 — Adapt and verify large CSV imports for workspaces
 

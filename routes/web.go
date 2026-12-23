@@ -10,7 +10,9 @@ import (
 	"go.laravel.com/web"
 
 	authHandler "app/handlers/auth"
+	"app/handlers/leadarchives"
 	"app/handlers/leadimports"
+	"app/handlers/leads"
 	"app/handlers/tasks"
 	"app/handlers/welcome"
 	"app/handlers/workspacemembers"
@@ -50,6 +52,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		r.Post("/lead-imports/{id}/cancel", leadimports.Cancel)
 		r.Get("/lead-imports/{id}/errors.csv", leadimports.Errors)
 		r.Get("/lead-imports/{id}", leadimports.Show)
+
+		r.Get("/leads", leads.Index)
+		r.Get("/leads/create", leads.Create)
+		r.Post("/leads", leads.Store)
+		r.Get("/leads/{id}/edit", leads.Edit)
+		r.Put("/leads/{id}", leads.Update)
+		r.Post("/leads/{id}/archive", leadarchives.Store)
+		r.Get("/leads/{id}", leads.Show)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

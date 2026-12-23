@@ -292,6 +292,7 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 		existing, err := db.Table("leads").
 			WhereEq("workspace_id", importRecord.WorkspaceID).
 			WhereIn("normalized_email", validEmails).
+			WhereNull("archived_at").
 			OrderBy("normalized_email").
 			OrderBy("id").
 			LockForUpdate().
@@ -425,7 +426,7 @@ func parseLeadCSVRow(record []string, mapping map[string]int, headers []string, 
 			row.message = "The email address is invalid or exceeds 255 characters."
 			return row
 		}
-		row.normalizedEmail = strings.ToLower(row.email)
+		row.normalizedEmail = NormalizeLeadEmail(row.email)
 	}
 	row.phone = value("phone")
 	row.company = value("company")

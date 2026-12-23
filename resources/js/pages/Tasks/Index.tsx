@@ -227,6 +227,12 @@ export default function Index({
                     </div>
                     <nav className="flex items-center gap-2">
                         <Link
+                            href="/leads"
+                            className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
+                        >
+                            Leads
+                        </Link>
+                        <Link
                             href="/lead-imports"
                             className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-900"
                         >
