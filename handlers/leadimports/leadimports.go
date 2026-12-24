@@ -55,6 +55,13 @@ type importTimings struct {
 	TotalMilliseconds      int64 `json:"total_milliseconds"`
 }
 
+type customFieldOption struct {
+	ID        int64                  `json:"id"`
+	Key       string                 `json:"key"`
+	Label     string                 `json:"label"`
+	FieldType models.CustomFieldType `json:"field_type"`
+}
+
 func Index(r *web.Request) *web.Response {
 	workspaceID, err := handlers.ActiveWorkspaceID(r)
 	if err != nil {
@@ -162,10 +169,15 @@ func Edit(r *web.Request) *web.Response {
 	if importRecord.Status != models.LeadImportStatusMapping {
 		return web.Redirect(fmt.Sprintf("/lead-imports/%d", importRecord.ID))
 	}
+	definitions, err := workspaceCustomFieldDefinitions(r, importRecord.WorkspaceID)
+	if err != nil {
+		return handlers.WorkspaceFailure(r, "lead import custom field lookup failed", err)
+	}
 
 	return inertia.Render("LeadImports/Mapping", inertia.Props{
 		"import":           importRecord,
 		"suggestedMapping": actions.SuggestLeadCSVMapping(importRecord.Headers.V),
+		"customFields":     customFieldOptions(definitions),
 	})
 }
 
@@ -189,7 +201,12 @@ func Start(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	definitions, err := workspaceCustomFieldDefinitions(r, importRecord.WorkspaceID)
+	if err != nil {
+		return handlers.WorkspaceFailure(r, "lead import custom field validation lookup failed", err)
+	}
 	form.headerCount = len(importRecord.Headers.V)
+	form.customFieldDefinitions = definitions
 	failed, err := validation.Validate(r, &form)
 	if err != nil {
 		return web.Fail(err)
@@ -416,6 +433,27 @@ func summarizeImport(importRecord models.LeadImport) importSummary {
 		FinishedAt:    importRecord.FinishedAt,
 		CreatedAt:     importRecord.CreatedAt,
 	}
+}
+
+func workspaceCustomFieldDefinitions(ctx context.Context, workspaceID int64) ([]models.CustomFieldDefinition, error) {
+	return db.Table("custom_field_definitions").
+		WhereEq("workspace_id", workspaceID).
+		OrderBy("id").
+		Get[models.CustomFieldDefinition](ctx)
+}
+
+func customFieldOptions(definitions []models.CustomFieldDefinition) []customFieldOption {
+	options := make([]customFieldOption, len(definitions))
+	for i, definition := range definitions {
+		options[i] = customFieldOption{
+			ID:        definition.ID,
+			Key:       definition.Key,
+			Label:     definition.Label,
+			FieldType: definition.FieldType,
+		}
+	}
+
+	return options
 }
 
 func calculateTimings(importRecord models.LeadImport, now time.Time) importTimings {

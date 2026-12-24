@@ -2,8 +2,16 @@ import { FormEvent, useState } from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import { appLayout } from '../../layouts/AppLayout';
 
-type FieldName = 'first_name' | 'last_name' | 'email' | 'phone' | 'company' | 'job_title';
+type FieldName = 'first_name' | 'last_name' | 'email' | 'phone' | 'company' | 'job_title' | 'source';
 type MappingFields = Record<`${FieldName}_column`, string>;
+type CustomFieldType = 'text' | 'number' | 'date' | 'boolean';
+
+interface CustomField {
+    id: number;
+    key: string;
+    label: string;
+    field_type: CustomFieldType;
+}
 
 interface LeadImport {
     id: number;
@@ -15,6 +23,7 @@ interface LeadImport {
 interface Props {
     import: LeadImport;
     suggestedMapping: Partial<Record<FieldName, number>>;
+    customFields: CustomField[];
 }
 
 const fields: { name: FieldName; label: string; required: boolean }[] = [
@@ -24,13 +33,18 @@ const fields: { name: FieldName; label: string; required: boolean }[] = [
     { name: 'phone', label: 'Phone', required: false },
     { name: 'company', label: 'Company', required: false },
     { name: 'job_title', label: 'Job title', required: false },
+    { name: 'source', label: 'Source', required: false },
 ];
 
-function Mapping({ import: leadImport, suggestedMapping }: Props) {
+function Mapping({ import: leadImport, suggestedMapping, customFields }: Props) {
     const initialData = Object.fromEntries(
         fields.map(({ name }) => [`${name}_column`, suggestedMapping[name]?.toString() ?? '']),
     ) as MappingFields;
-    const form = useForm({ ...initialData, duplicate_mode: 'skip' });
+    const form = useForm({
+        ...initialData,
+        custom_field_columns: Object.fromEntries(customFields.map(({ id }) => [String(id), ''])),
+        duplicate_mode: 'skip',
+    });
     const [showAllColumns, setShowAllColumns] = useState(false);
 
     const submit = (event: FormEvent) => {
@@ -140,6 +154,54 @@ function Mapping({ import: leadImport, suggestedMapping }: Props) {
                                     </div>
                                 );
                             })}
+
+                            {customFields.length > 0 && (
+                                <div className="space-y-4 border-t border-zinc-100 pt-4">
+                                    <div>
+                                        <h3 className="text-xs font-semibold text-zinc-700">Workspace custom fields</h3>
+                                        <p className="mt-1 text-xs text-zinc-500">
+                                            Values are checked against each field’s type before they are saved.
+                                        </p>
+                                    </div>
+                                    {customFields.map((field) => {
+                                        const id = String(field.id);
+                                        return (
+                                            <div key={field.id}>
+                                                <label
+                                                    htmlFor={`custom-field-${field.id}`}
+                                                    className="mb-1.5 block text-xs font-semibold text-zinc-700"
+                                                >
+                                                    {field.label}{' '}
+                                                    <span className="font-normal text-zinc-400">
+                                                        ({field.field_type})
+                                                    </span>
+                                                </label>
+                                                <select
+                                                    id={`custom-field-${field.id}`}
+                                                    value={form.data.custom_field_columns[id] ?? ''}
+                                                    onChange={(event) =>
+                                                        form.setData('custom_field_columns', {
+                                                            ...form.data.custom_field_columns,
+                                                            [id]: event.target.value,
+                                                        })
+                                                    }
+                                                    className="min-h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-zinc-400 focus:ring-3 focus:ring-zinc-100"
+                                                >
+                                                    <option value="">Do not map</option>
+                                                    {leadImport.headers.map((header, index) => (
+                                                        <option key={index} value={index}>
+                                                            {header || `Column ${index + 1}`} (Column {index + 1})
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            {form.errors.custom_field_columns && (
+                                <p className="text-xs text-red-600">{form.errors.custom_field_columns}</p>
+                            )}
 
                             <div className="border-t border-zinc-100 pt-4">
                                 <label

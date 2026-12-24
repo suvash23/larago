@@ -2,12 +2,14 @@ package leadimports
 
 import (
 	"context"
+	"strconv"
 
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/models"
 )
 
 type StoreLeadImport struct {
@@ -28,14 +30,17 @@ func (f *StoreLeadImport) Rules() validation.Rules {
 }
 
 type StartLeadImport struct {
-	FirstNameColumn *int   `json:"first_name_column"`
-	LastNameColumn  *int   `json:"last_name_column"`
-	EmailColumn     *int   `json:"email_column"`
-	PhoneColumn     *int   `json:"phone_column"`
-	CompanyColumn   *int   `json:"company_column"`
-	JobTitleColumn  *int   `json:"job_title_column"`
-	DuplicateMode   string `json:"duplicate_mode"`
-	headerCount     int
+	FirstNameColumn        *int            `json:"first_name_column"`
+	LastNameColumn         *int            `json:"last_name_column"`
+	EmailColumn            *int            `json:"email_column"`
+	PhoneColumn            *int            `json:"phone_column"`
+	CompanyColumn          *int            `json:"company_column"`
+	JobTitleColumn         *int            `json:"job_title_column"`
+	SourceColumn           *int            `json:"source_column"`
+	CustomFieldColumns     map[string]*int `json:"custom_field_columns"`
+	DuplicateMode          string          `json:"duplicate_mode"`
+	headerCount            int
+	customFieldDefinitions []models.CustomFieldDefinition
 }
 
 func (f *StartLeadImport) Rules() validation.Rules {
@@ -47,6 +52,8 @@ func (f *StartLeadImport) Rules() validation.Rules {
 		rule.Field(&f.PhoneColumn, rule.Min(0), rule.Max(maxColumn)),
 		rule.Field(&f.CompanyColumn, rule.Min(0), rule.Max(maxColumn)),
 		rule.Field(&f.JobTitleColumn, rule.Min(0), rule.Max(maxColumn)),
+		rule.Field(&f.SourceColumn, rule.Min(0), rule.Max(maxColumn)),
+		rule.Field(&f.CustomFieldColumns, validCustomFieldColumns{form: f}),
 		rule.Field(&f.DuplicateMode, rule.Required, rule.In("skip", "update", "allow")),
 	)
 }
@@ -61,10 +68,20 @@ func (f StartLeadImport) mapping() map[string]int {
 		"phone":     f.PhoneColumn,
 		"company":   f.CompanyColumn,
 		"job_title": f.JobTitleColumn,
+		"source":    f.SourceColumn,
 	}
 	for field, column := range optional {
 		if column != nil {
 			mapping[field] = *column
+		}
+	}
+	for id, column := range f.CustomFieldColumns {
+		if column == nil {
+			continue
+		}
+		definitionID, err := strconv.ParseInt(id, 10, 64)
+		if err == nil {
+			mapping[actions.LeadImportCustomFieldMappingKey(definitionID)] = *column
 		}
 	}
 
@@ -104,6 +121,7 @@ func (r distinctColumns) Validate(_ context.Context, _ validation.Field) error {
 		r.form.PhoneColumn,
 		r.form.CompanyColumn,
 		r.form.JobTitleColumn,
+		r.form.SourceColumn,
 	} {
 		if column == nil {
 			continue
@@ -112,6 +130,47 @@ func (r distinctColumns) Validate(_ context.Context, _ validation.Field) error {
 			return &validation.Failure{Message: "Each mapped field must use a different CSV column."}
 		}
 		used[*column] = struct{}{}
+	}
+	for _, column := range r.form.CustomFieldColumns {
+		if column == nil {
+			continue
+		}
+		if _, exists := used[*column]; exists {
+			return &validation.Failure{Message: "Each mapped field must use a different CSV column."}
+		}
+		used[*column] = struct{}{}
+	}
+
+	return nil
+}
+
+type validCustomFieldColumns struct {
+	form *StartLeadImport
+}
+
+func (r validCustomFieldColumns) Validate(_ context.Context, _ validation.Field) error {
+	definitions := make(map[int64]struct{}, len(r.form.customFieldDefinitions))
+	for _, definition := range r.form.customFieldDefinitions {
+		definitions[definition.ID] = struct{}{}
+	}
+
+	seen := make(map[int64]struct{}, len(r.form.CustomFieldColumns))
+	for idText, column := range r.form.CustomFieldColumns {
+		id, err := strconv.ParseInt(idText, 10, 64)
+		if err != nil || id < 1 {
+			return &validation.Failure{Message: "One or more selected custom fields are invalid."}
+		}
+		if _, exists := definitions[id]; !exists {
+			return &validation.Failure{Message: "A selected custom field is unavailable in this workspace."}
+		}
+		if _, exists := seen[id]; exists {
+			return &validation.Failure{Message: "Each custom field can only be mapped once."}
+		}
+		seen[id] = struct{}{}
+
+		if column != nil && (*column < 0 || *column >= r.form.headerCount) {
+			return &validation.Failure{Message: "A custom field mapping refers to a missing CSV column."}
+		}
 	}
 
 	return nil

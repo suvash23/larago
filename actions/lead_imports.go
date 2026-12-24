@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/mail"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,10 +19,17 @@ import (
 )
 
 const (
-	leadImportChunkSize     = 2_000
-	leadImportChunkMaxBytes = 8 << 20
-	leadImportChunksPerJob  = 10
+	leadImportChunkSize      = 2_000
+	leadImportChunkMaxBytes  = 8 << 20
+	leadImportChunksPerJob   = 10
+	leadCustomValueBatchSize = 5_000
+
+	leadImportCustomFieldMappingPrefix = "custom_field:"
 )
+
+func LeadImportCustomFieldMappingKey(definitionID int64) string {
+	return leadImportCustomFieldMappingPrefix + strconv.FormatInt(definitionID, 10)
+}
 
 type leadImportChunk struct {
 	rows       [][]string
@@ -38,6 +46,8 @@ type leadCSVRow struct {
 	phone           string
 	company         string
 	jobTitle        string
+	source          string
+	customValues    map[int64]any
 	message         string
 }
 
@@ -197,11 +207,22 @@ func processLeadImportChunk(ctx context.Context, importRecord models.LeadImport,
 			return err
 		}
 
+		customFields, customFieldIDs, err := mappedLeadImportCustomFields(tx, current)
+		if err != nil {
+			return err
+		}
+
 		rows := make([]leadCSVRow, len(chunk.rows))
 		for i, record := range chunk.rows {
-			rows[i] = parseLeadCSVRow(record, current.Mapping.V, current.Headers.V, current.ProcessedRows+int64(i)+2)
+			rows[i] = parseLeadCSVRow(
+				record,
+				current.Mapping.V,
+				current.Headers.V,
+				current.ProcessedRows+int64(i)+2,
+				customFields,
+			)
 		}
-		counts, err := applyLeadCSVRows(tx, current, rows)
+		counts, err := applyLeadCSVRows(tx, current, rows, customFieldIDs)
 		if err != nil {
 			return err
 		}
@@ -246,7 +267,12 @@ type leadCSVCounts struct {
 	failed   int64
 }
 
-func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows []leadCSVRow) (leadCSVCounts, error) {
+func applyLeadCSVRows(
+	ctx context.Context,
+	importRecord models.LeadImport,
+	rows []leadCSVRow,
+	customFieldIDs []int64,
+) (leadCSVCounts, error) {
 	counts := leadCSVCounts{}
 	if importRecord.DuplicateMode != models.LeadImportDuplicateSkip &&
 		importRecord.DuplicateMode != models.LeadImportDuplicateUpdate &&
@@ -309,7 +335,7 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 		}
 	}
 
-	insertRows := make([]db.Values, 0, len(rows))
+	insertRows := make([]leadCSVRow, 0, len(rows))
 	insertRowByEmail := make(map[string]int, len(rows))
 	updates := make(map[int64]leadCSVRow)
 	for _, row := range rows {
@@ -318,7 +344,7 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 			continue
 		}
 		if importRecord.DuplicateMode == models.LeadImportDuplicateAllow || row.normalizedEmail == "" {
-			insertRows = append(insertRows, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
+			insertRows = append(insertRows, row)
 			counts.inserted++
 			continue
 		}
@@ -338,18 +364,18 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 				counts.skipped++
 				continue
 			}
-			insertRows[index] = leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now)
+			insertRows[index] = row
 			counts.updated++
 			continue
 		}
 
 		insertRowByEmail[row.normalizedEmail] = len(insertRows)
-		insertRows = append(insertRows, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
+		insertRows = append(insertRows, row)
 		counts.inserted++
 	}
 
 	if len(insertRows) > 0 {
-		if err := db.Table("leads").Insert(ctx, insertRows...); err != nil {
+		if err := insertLeadImportRows(ctx, importRecord, insertRows, customFieldIDs, now); err != nil {
 			return counts, fmt.Errorf("insert leads for import %d: %w", importRecord.ID, err)
 		}
 	}
@@ -359,7 +385,7 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 	}
 	slices.Sort(updateIDs)
 	updateColumns := []string{"first_name", "last_name", "updated_at"}
-	for _, field := range []string{"email", "phone", "company", "job_title"} {
+	for _, field := range []string{"email", "phone", "company", "job_title", "source"} {
 		if _, mapped := importRecord.Mapping.V[field]; !mapped {
 			continue
 		}
@@ -372,11 +398,30 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 	for _, id := range updateIDs {
 		values := leadUpdateValues(updates[id], importRecord.Mapping.V, now)
 		values["id"] = id
+		values["workspace_id"] = importRecord.WorkspaceID
 		updateRows = append(updateRows, values)
 	}
 	if len(updateRows) > 0 {
 		if _, err := db.Table("leads").Upsert(ctx, updateRows, []string{"id"}, updateColumns); err != nil {
 			return counts, fmt.Errorf("update leads for import %d: %w", importRecord.ID, err)
+		}
+	}
+	if len(updateIDs) > 0 && len(customFieldIDs) > 0 {
+		if _, err := db.Table("lead_custom_values").
+			WhereEq("workspace_id", importRecord.WorkspaceID).
+			WhereIn("lead_id", updateIDs).
+			WhereIn("custom_field_definition_id", customFieldIDs).
+			Delete(ctx); err != nil {
+			return counts, fmt.Errorf("clear mapped custom values for import %d: %w", importRecord.ID, err)
+		}
+		writer := leadCustomValueWriter{ctx: ctx, workspaceID: importRecord.WorkspaceID, now: now}
+		for _, id := range updateIDs {
+			if err := writer.add(id, updates[id].customValues); err != nil {
+				return counts, fmt.Errorf("store mapped custom values for import %d: %w", importRecord.ID, err)
+			}
+		}
+		if err := writer.flush(); err != nil {
+			return counts, fmt.Errorf("store mapped custom values for import %d: %w", importRecord.ID, err)
 		}
 	}
 	if len(errorRows) > 0 {
@@ -388,8 +433,14 @@ func applyLeadCSVRows(ctx context.Context, importRecord models.LeadImport, rows 
 	return counts, nil
 }
 
-func parseLeadCSVRow(record []string, mapping map[string]int, headers []string, rowNumber int64) leadCSVRow {
-	row := leadCSVRow{number: rowNumber}
+func parseLeadCSVRow(
+	record []string,
+	mapping map[string]int,
+	headers []string,
+	rowNumber int64,
+	customFields map[int64]models.CustomFieldDefinition,
+) leadCSVRow {
+	row := leadCSVRow{number: rowNumber, customValues: make(map[int64]any, len(customFields))}
 	for _, column := range mapping {
 		if column < 0 || column >= len(headers) {
 			row.message = "The field mapping refers to a missing column."
@@ -431,11 +482,214 @@ func parseLeadCSVRow(record []string, mapping map[string]int, headers []string, 
 	row.phone = value("phone")
 	row.company = value("company")
 	row.jobTitle = value("job_title")
-	if exceedsLeadFieldLimit(row.phone) || exceedsLeadFieldLimit(row.company) || exceedsLeadFieldLimit(row.jobTitle) {
+	row.source = value("source")
+	if exceedsLeadFieldLimit(row.phone) ||
+		exceedsLeadFieldLimit(row.company) ||
+		exceedsLeadFieldLimit(row.jobTitle) ||
+		exceedsLeadFieldLimit(row.source) {
 		row.message = "A field exceeds the 255-character limit."
+		return row
+	}
+
+	for id, definition := range customFields {
+		column, mapped := mapping[LeadImportCustomFieldMappingKey(id)]
+		if !mapped {
+			continue
+		}
+		raw := strings.TrimSpace(record[column])
+		if raw == "" {
+			continue
+		}
+		value, err := parseLeadCustomValue(definition, raw)
+		if err != nil {
+			row.message = err.Error()
+			return row
+		}
+		row.customValues[id] = value
 	}
 
 	return row
+}
+
+func mappedLeadImportCustomFields(
+	ctx context.Context,
+	importRecord models.LeadImport,
+) (map[int64]models.CustomFieldDefinition, []int64, error) {
+	ids := make([]int64, 0)
+	for key := range importRecord.Mapping.V {
+		if !strings.HasPrefix(key, leadImportCustomFieldMappingPrefix) {
+			continue
+		}
+		idText := strings.TrimPrefix(key, leadImportCustomFieldMappingPrefix)
+		id, err := strconv.ParseInt(idText, 10, 64)
+		if err != nil || id < 1 || strconv.FormatInt(id, 10) != idText {
+			return nil, nil, fmt.Errorf("%w: invalid custom field mapping %q", ErrInvalidLeadCSV, key)
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return nil, nil, nil
+	}
+
+	slices.Sort(ids)
+	for i := 1; i < len(ids); i++ {
+		if ids[i] == ids[i-1] {
+			return nil, nil, fmt.Errorf("%w: custom field %d is mapped more than once", ErrInvalidLeadCSV, ids[i])
+		}
+	}
+
+	definitions, err := db.Table("custom_field_definitions").
+		WhereEq("workspace_id", importRecord.WorkspaceID).
+		WhereIn("id", ids).
+		OrderBy("id").
+		Get[models.CustomFieldDefinition](ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load mapped custom fields for workspace %d: %w", importRecord.WorkspaceID, err)
+	}
+	if len(definitions) != len(ids) {
+		return nil, nil, fmt.Errorf("%w: a mapped custom field is no longer available in this workspace", ErrInvalidLeadCSV)
+	}
+
+	byID := make(map[int64]models.CustomFieldDefinition, len(definitions))
+	for _, definition := range definitions {
+		byID[definition.ID] = definition
+	}
+
+	return byID, ids, nil
+}
+
+func insertLeadImportRows(
+	ctx context.Context,
+	importRecord models.LeadImport,
+	rows []leadCSVRow,
+	customFieldIDs []int64,
+	now time.Time,
+) error {
+	regularRows := make([]db.Values, 0, len(rows))
+	customRows := make([]leadCSVRow, 0, len(rows))
+	for _, row := range rows {
+		if len(row.customValues) == 0 {
+			regularRows = append(regularRows, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
+			continue
+		}
+		customRows = append(customRows, row)
+	}
+	if len(regularRows) > 0 {
+		if err := db.Table("leads").Insert(ctx, regularRows...); err != nil {
+			return err
+		}
+	}
+	if len(customRows) == 0 {
+		return nil
+	}
+	if len(customFieldIDs) == 0 {
+		return fmt.Errorf("%w: custom values were parsed without a field mapping", ErrInvalidLeadCSV)
+	}
+
+	emailCounts := make(map[string]int, len(customRows))
+	for _, row := range customRows {
+		if row.normalizedEmail != "" {
+			emailCounts[row.normalizedEmail]++
+		}
+	}
+
+	batchRows := make([]leadCSVRow, 0, len(customRows))
+	batchValues := make([]db.Values, 0, len(customRows))
+	singleRows := make([]leadCSVRow, 0)
+	for _, row := range customRows {
+		if row.normalizedEmail == "" || emailCounts[row.normalizedEmail] > 1 {
+			singleRows = append(singleRows, row)
+			continue
+		}
+		batchRows = append(batchRows, row)
+		batchValues = append(batchValues, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
+	}
+
+	writer := leadCustomValueWriter{ctx: ctx, workspaceID: importRecord.WorkspaceID, now: now}
+	if len(batchValues) > 0 {
+		inserted, err := db.Table("leads").
+			Select("id", "normalized_email").
+			InsertReturning[[]models.Lead](ctx, batchValues...)
+		if err != nil {
+			return err
+		}
+		insertedByEmail := make(map[string]int64, len(inserted))
+		for _, lead := range inserted {
+			if lead.NormalizedEmail == nil {
+				return fmt.Errorf("lead insert for import %d returned a row without an email", importRecord.ID)
+			}
+			email := *lead.NormalizedEmail
+			if _, exists := insertedByEmail[email]; exists {
+				return fmt.Errorf("lead insert for import %d returned duplicate email %q", importRecord.ID, email)
+			}
+			insertedByEmail[email] = lead.ID
+		}
+		if len(insertedByEmail) != len(batchRows) {
+			return fmt.Errorf("lead insert for import %d returned %d rows, expected %d", importRecord.ID, len(insertedByEmail), len(batchRows))
+		}
+		for _, row := range batchRows {
+			leadID, exists := insertedByEmail[row.normalizedEmail]
+			if !exists {
+				return fmt.Errorf("lead insert for import %d did not return email %q", importRecord.ID, row.normalizedEmail)
+			}
+			if err := writer.add(leadID, row.customValues); err != nil {
+				return err
+			}
+		}
+	}
+
+	for _, row := range singleRows {
+		lead, err := db.Table("leads").
+			Select("id").
+			InsertReturning[models.Lead](ctx, leadInsertValues(importRecord.WorkspaceID, importRecord.UserID, row, now))
+		if err != nil {
+			return err
+		}
+		if err := writer.add(lead.ID, row.customValues); err != nil {
+			return err
+		}
+	}
+
+	return writer.flush()
+}
+
+type leadCustomValueWriter struct {
+	ctx         context.Context
+	workspaceID int64
+	now         time.Time
+	rows        []db.Values
+}
+
+func (w *leadCustomValueWriter) add(leadID int64, values map[int64]any) error {
+	for definitionID, value := range values {
+		w.rows = append(w.rows, db.Values{
+			"workspace_id":               w.workspaceID,
+			"lead_id":                    leadID,
+			"custom_field_definition_id": definitionID,
+			"value":                      db.NewJSON[any](value),
+			"created_at":                 w.now,
+			"updated_at":                 w.now,
+		})
+		if len(w.rows) == leadCustomValueBatchSize {
+			if err := w.flush(); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (w *leadCustomValueWriter) flush() error {
+	if len(w.rows) == 0 {
+		return nil
+	}
+	if err := db.Table("lead_custom_values").Insert(w.ctx, w.rows...); err != nil {
+		return err
+	}
+	w.rows = w.rows[:0]
+
+	return nil
 }
 
 func exceedsLeadFieldLimit(value string) bool {
@@ -453,6 +707,7 @@ func leadInsertValues(workspaceID int64, userID *int64, row leadCSVRow, now time
 		"phone":            nullableLeadValue(row.phone),
 		"company":          nullableLeadValue(row.company),
 		"job_title":        nullableLeadValue(row.jobTitle),
+		"source":           nullableLeadValue(row.source),
 		"created_at":       now,
 		"updated_at":       now,
 	}
@@ -476,6 +731,9 @@ func leadUpdateValues(row leadCSVRow, mapping map[string]int, now time.Time) db.
 	}
 	if _, mapped := mapping["job_title"]; mapped {
 		values["job_title"] = nullableLeadValue(row.jobTitle)
+	}
+	if _, mapped := mapping["source"]; mapped {
+		values["source"] = nullableLeadValue(row.source)
 	}
 
 	return values

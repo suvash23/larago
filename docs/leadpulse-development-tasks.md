@@ -159,15 +159,16 @@ Do not replace the authenticated dashboard with marketing content or expose priv
 ### LP-07 — Adapt and verify large CSV imports for workspaces
 
 **Depends on:** LP-04, LP-05
+**Status:** In progress
 
-- [ ] Scope imports, error rows, stored files, and jobs to a workspace.
-- [ ] Map standard and agreed custom fields; preserve row-level validation and duplicate policies.
-- [ ] Keep streaming, bounded chunks, checkpointing, cancellation, and idempotent retry behavior.
-- [ ] Ensure each chunk rechecks import state and commits lead changes with its checkpoint.
+- [x] Scope imports, error rows, stored files, and jobs to a workspace.
+- [x] Map standard and workspace-defined custom fields; preserve row-level validation and duplicate policies.
+- [x] Keep streaming, bounded chunks, checkpointing, cancellation, and idempotent retry behavior.
+- [x] Ensure each chunk rechecks import state and commits lead changes with its checkpoint.
 - [ ] Keep files private and configure shared storage for separate web and worker hosts.
-- [ ] Add import limits and usage accounting without loading the complete file into memory.
+- [x] Add import limits and usage accounting without loading the complete file into memory.
 - [ ] Benchmark 500,000 rows / approximately 100 MiB against the agreed completion target; record database, storage, worker, and queue configuration.
-- [ ] Verify owner-visible progress, counts, elapsed time, failure details, and error download.
+- [x] Verify owner-visible progress, counts, elapsed time, failure details, and error download.
 
 **Done when:** Workspace isolation and recovery tests pass, and a production-like 500k benchmark meets the agreed target or results in a revised target/design.
 

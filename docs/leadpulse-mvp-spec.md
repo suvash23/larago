@@ -93,14 +93,16 @@ Every business-owned record and background job must be scoped to a workspace. A 
 ### 4.3 CSV import
 
 - Upload privately; show a bounded preview and allow users to map source columns to supported fields.
+- Map first name, last name, email, phone, company, job title, source, and workspace-defined typed custom fields. Do not import lifecycle stage, engagement score, campaign eligibility, consent, or suppression state.
+- In duplicate-update mode, update only mapped fields; a blank mapped custom-field value clears that value, while unmapped custom fields remain unchanged.
 - Process asynchronously from private shared storage. Do not load the complete file or all leads into memory.
 - Validate rows independently where possible and report row number plus actionable error.
 - Persist bounded checkpoints so a retry or worker restart resumes without duplicating already committed rows.
 - Make insert/update/skip/failure counts and elapsed processing time visible.
 - Allow cancellation and prevent further writes once cancellation is observed at a chunk boundary.
 - Initial operational target: 500,000 rows and approximately 100 MiB within 30 minutes, subject to a production-like benchmark and database capacity test. The upload cap, row-size cap, chunk limits, queue timeout, storage, and worker settings must be considered together.
-- Current implementation baseline accepts CSV uploads up to 512 MiB and processes bounded 20,000-row job slices. A local 100,000-row skip-mode test took about 301 seconds; linear extrapolation to 500,000 rows is roughly 25 minutes, not a guaranteed service-level objective. Benchmark before promising an import SLA.
-- On multi-host deployments, all import workers must be able to read the same private source file.
+- Current implementation baseline accepts CSV uploads up to 512 MiB and processes bounded 20,000-row job slices. A local 100,000-row skip-mode test took 309.047 seconds; direct linear extrapolation to 500,000 rows is about 25 minutes 45 seconds, not a guaranteed service-level objective. The test uses an isolated database and local fake storage, so production-like storage and worker overhead are not represented.
+- Imports use the configured `FILESYSTEM_DISK`; `local` is private but host-local. Multi-host deployments must configure a private shared disk (such as a private S3-compatible bucket or shared persistent volume) as the default so web and worker processes read the same source file. Do not use the public disk for imports.
 
 ### 4.4 Lists and segments
 

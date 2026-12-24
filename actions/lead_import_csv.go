@@ -72,6 +72,7 @@ func SuggestLeadCSVMapping(headers []string) map[string]int {
 		"phone":      {"phone", "phonenumber", "mobile", "telephone"},
 		"company":    {"company", "organization", "employer"},
 		"job_title":  {"jobtitle", "title", "position"},
+		"source":     {"source", "leadsource", "originalsource"},
 	}
 	normalizedHeaders := make([]string, len(headers))
 	for i, header := range headers {
